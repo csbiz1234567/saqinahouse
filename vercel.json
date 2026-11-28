@@ -1,0 +1,30 @@
+{
+  "outputDirectory": "public",
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "same-origin"
+        }
+      ]
+    }
+  ],
+  "functions": {
+    "api/shop.js": {
+      "includeFiles": "server/supabase-root.crt",
+      "regions": [
+        "hnd1"
+      ]
+    }
+  }
+}

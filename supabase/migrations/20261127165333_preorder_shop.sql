@@ -1,0 +1,13 @@
+create schema saqina;
+revoke all on schema saqina from public, anon, authenticated;
+create table saqina.settings (id boolean primary key default true check(id), rate integer not null check(rate>=0), pickup text not null, returns text not null, promo text not null default '', discount integer not null default 0 check(discount between 0 and 100));
+insert into saqina.settings values(true,0,'','','',0);
+create table saqina.products (id uuid primary key default gen_random_uuid(), name text not null, price integer not null check(price>0), available integer not null check(available>=0), eta text not null, photo text not null default '');
+create table saqina.orders (id uuid primary key, buyer uuid not null, created timestamptz default now(), stage text not null default 'Awaiting payment', items jsonb not null, total integer not null check(total>=0), method text not null, destination text not null, terms jsonb not null);
+create table saqina.events (id bigint generated always as identity primary key, order_id uuid not null references saqina.orders, stage text not null, created timestamptz not null default now());
+create table saqina.subscriptions (endpoint text primary key, recipient uuid not null, subscription jsonb not null);
+alter table saqina.settings enable row level security;
+alter table saqina.products enable row level security;
+alter table saqina.orders enable row level security;
+alter table saqina.events enable row level security;
+alter table saqina.subscriptions enable row level security;
