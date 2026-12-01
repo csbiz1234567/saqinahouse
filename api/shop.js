@@ -35,7 +35,7 @@ export default async function handler(req,res){
  res.setHeader('Cache-Control','private, no-store');
  try{
  const action=req.query.action || 'catalog';
- if(req.method==='GET'&&action==='config')return res.json({live:!!(sql&&owner&&env.SUPABASE_PUBLISHABLE_KEY),url,key:env.SUPABASE_PUBLISHABLE_KEY||'',vapid:env.VAPID_PUBLIC_KEY||''});
+ if(req.method==='GET'&&action==='config')return res.json({voucherTest:/^(sk|rk)_test_/.test(env.STRIPE_TEST_SECRET_KEY||''),live:!!(sql&&owner&&env.SUPABASE_PUBLISHABLE_KEY),url,key:env.SUPABASE_PUBLISHABLE_KEY||'',vapid:env.VAPID_PUBLIC_KEY||''});
  if(!sql)fail('Shop connection pending.',503);
  let chunks=[],length=0;
  for await(const chunk of req){length+=chunk.length;if(length>262144)fail('Request too large.',413);chunks.push(Buffer.from(chunk))}
