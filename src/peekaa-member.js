@@ -15,7 +15,7 @@ export async function signOutMember() {
 export function openPeekaa() {
   if(popup && !popup.closed){popup.focus();return;}
   state=crypto.randomUUID();
-  const url=new URL('/',provider);
+  const url=new URL('/index.html',provider);
   url.searchParams.set('saqina_handoff',state);
   url.hash='/customer/login';
   popup=window.open(url.href,'_blank','popup,width=520,height=760');
