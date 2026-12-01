@@ -4,7 +4,7 @@ const faceOils = [
   ['sqn-cell-repair', 'Cell Repair Oil']
 ].map(([id, name]) => ({
   id, name, size: '30 ml', brand: 'SQN Beauty Expert', category: 'Face oils',
-  photo: '/' + id + '.jpg', price: null, available: 0,
+  photo: id === 'sqn-cell-repair' ? '/cell-repair-editorial.webp' : '/' + id + '.jpg', price: null, available: 0,
   eta: 'Availability to be confirmed', catalogOnly: true
 }));
 

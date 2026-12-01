@@ -48,43 +48,62 @@ main{max-width:1500px;margin:30px auto;padding:0 var(--edge)}
 @media(max-width:1100px){.header-main{gap:24px;grid-template-columns:auto minmax(160px,1fr) auto}.header-main .utility nav{gap:14px}.header-navigation{gap:20px}.membership-link{display:none}.header-navigation .categories{gap:22px}.service-strip{gap:22px;font-size:13px}}
 @media(max-width:700px){.announcement{font-size:10px;gap:15px;min-height:34px}.announcement span{display:none}.announcement a{font-size:10px}.header-main{min-height:116px;grid-template-columns:1fr auto;gap:8px;padding:18px 0 14px}.header-main .brand{font-size:27px}.header-main #product-search{grid-column:1/-1;grid-row:2;height:42px}.header-main .utility{grid-column:2;grid-row:1}.header-main .utility nav{gap:12px}.header-main .utility nav a span,.header-main .utility nav button>span{display:none}.header-main svg{width:23px;height:23px}.header-main .utility nav a,.header-main .utility nav button{min-width:30px;min-height:40px;justify-content:center}.header-navigation{gap:16px;min-height:48px}.browse-menu summary{font-size:0;gap:0;min-height:44px}.browse-menu summary span{font-size:24px}.header-navigation .categories{gap:22px}.header-navigation .categories a{font-size:14px;padding:12px 0}.service-strip{padding:9px var(--edge);font-size:11px;justify-content:space-between;gap:10px}.service-strip>a:last-child{display:none}.collection-filters{flex-wrap:nowrap;overflow-x:auto;margin:18px 0 24px;padding-bottom:6px}.collection-filters a{flex-shrink:0;font-size:13px;padding:8px 12px}.shelf{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 14px}.collection .intro h1{font-size:27px}.header-main #mini-bag{right:0;width:min(370px,calc(100vw - 32px))}}
 
-.lumiere-story {margin:0}
-.lumiere-stage {position:relative;isolation:isolate;display:grid;align-items:center;grid-template-columns:1fr 1fr;min-height:520px;height:76svh;max-height:860px;overflow:hidden;background:radial-gradient(ellipse at 74% 62%,#eadced,transparent 49%),linear-gradient(115deg,#faf6f2,#e6d8e8);color:#302138}
-.lumiere-copy {padding-left:12%;z-index:1}
-.lumiere-copy>span {font:600 11px/1.4 system-ui;letter-spacing:.16em}
-.lumiere-stage h1 {font:400 clamp(58px,8vw,132px)/.97 Georgia,serif;letter-spacing:-.07em;margin:22px 0}
-.lumiere-stage h1 span {display:block;font-style:italic}
-.lumiere-copy p {margin:18px 0 30px}
-.lumiere-link,.oils-link {display:inline-block;font:600 14px/1.3 system-ui}
-.lumiere-link {background:#34203f;color:white;padding:15px 22px;border-radius:30px;text-decoration:none}
-.oils-link {margin:10px 15px;text-underline-offset:4px}
-lumiere-model {position:relative;display:block;height:100%;width:100%;min-width:0;min-height:0}
-lumiere-model canvas {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-lumiere-model img {width:100%;height:100%;object-fit:contain;mix-blend-mode:multiply}
-.scroll-cue {display:block;margin:18px 0;font-size:13px}
-.scroll-cue[hidden] {display:none}
-@media(prefers-reduced-motion:reduce){.scroll-cue{display:none}}
-@media(max-width:640px) {
-  .lumiere-stage {grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);min-height:610px}
-  .lumiere-copy {padding:28px 7% 0}
-  .lumiere-stage h1 {font-size:clamp(42px,12vw,72px);margin:12px 0}
-  .lumiere-stage h1 span {display:inline;margin-left:.18em}
-  .lumiere-copy p {margin:10px 0 16px}
-  .lumiere-stage {height:auto;min-height:0;max-height:none;grid-template-rows:auto auto;background:#eee5ef}
-  lumiere-model {grid-row:2;height:clamp(285px,48svh,440px)}
-}
-.campaign-art {align-self:stretch;min-width:0;min-height:0;position:relative}
-lumiere-ribbon {display:block;position:absolute;inset:0;overflow:hidden;isolation:isolate;background:#c9c7c2 url('/lumiere-ribbon-poster.jpg') center / contain no-repeat}
-.ribbon-frame {position:relative;z-index:1;width:100%;height:100%;object-fit:contain;display:block;opacity:0}
-.ribbon-glow {position:absolute;inset:-8%;width:116%;height:116%;object-fit:cover;filter:blur(28px);z-index:-1}
-.view-toggle {background:transparent;color:#42274e;border:1px solid #967e9f;border-radius:24px;padding:8px 14px;font-size:13px}
-@media(max-width:640px){.campaign-art{grid-row:2;height:clamp(390px,66svh,660px)}.campaign-art lumiere-model{height:100%}.view-toggle{margin-bottom:16px}}
+/* The featured photograph and catalogue share the native page scroll. */
+.announcement{background:#28221c;color:#f8edda}
+.header-main{min-height:92px}.header-main .brand{font-family:Georgia,serif;letter-spacing:-.05em}
+main:has(oil-feature){margin-top:0}
+oil-feature{--art-shift:0px;--copy-shift:0px;--glow:.18;position:relative;isolation:isolate;display:grid;align-items:center;min-height:clamp(480px,66svh,760px);overflow:hidden;background:#f4e4cf;color:#39291d}
+.oil-art{position:absolute;inset:0 0 0 25%;overflow:hidden;background:#edd1b5}
+.oil-art :is(img,video){display:block;width:100%;height:100%;object-fit:cover;object-position:52% 50%;transform:translateY(var(--art-shift)) scale(1.025)}
+.oil-art::before,.oil-art::after{pointer-events:none;content:"";position:absolute;inset:0;z-index:1}
+.oil-art::before{background:linear-gradient(90deg,#f4e4cf,transparent 30%)}
+.oil-art::after{opacity:var(--glow);background:radial-gradient(ellipse at 66% 92%,#bb7a2f66,transparent 57%);mix-blend-mode:screen}
+.oil-copy{position:relative;width:50%;padding:clamp(34px,6vw,104px);transform:translateY(var(--copy-shift))}
+.oil-copy>span{font:600 11px/1.5 system-ui;letter-spacing:.2em;text-transform:uppercase;color:#664b34}
+.oil-copy h1{font:400 clamp(66px,7.7vw,124px)/.95 Georgia,serif;letter-spacing:-.06em;margin:22px 0 20px;color:inherit}
+.oil-copy em{display:block;font-weight:400;color:#705138}.oil-copy p{margin:0 0 30px;color:#4e3b2b;font-size:16px}.oil-copy i{padding:0 .45em;color:#a58a63}
+.oil-discover,.oil-browse{display:inline-flex;align-items:center;min-height:44px;font:600 14px/1.4 system-ui}
+.oil-discover{gap:20px;text-decoration:none;background:#35291f;color:#fff7e9;padding:11px 19px}.oil-browse{margin-left:18px;color:#39291d;text-underline-offset:5px}
+.oil-copy a:focus-visible{outline:3px solid #936033;outline-offset:3px}
+.collection:has(.collection-filters){padding-block:clamp(14px,3vw,52px);background:#fffcf7}
+@media(prefers-reduced-motion:no-preference){.oil-copy h1{animation:oil-type-in .7s ease-out both}@keyframes oil-type-in{from{opacity:.7;transform:translateY(7px)}to{opacity:1;transform:none}}}
+@media(max-width:700px){.header-main{min-height:104px}oil-feature{display:flex;flex-direction:column;align-items:stretch;min-height:0}.oil-copy{order:-1;width:auto;padding:26px 7% 10px}.oil-copy h1{font-size:clamp(44px,11vw,74px);margin:10px 0}.oil-copy em{display:inline}.oil-copy p{margin-bottom:10px}.oil-art{position:relative;inset:auto;height:clamp(280px,44svh,440px)}.oil-art :is(img,video){object-position:center}.oil-art::before{background:linear-gradient(180deg,#f4e4cf,transparent 15%)}}
+@media(prefers-reduced-motion:reduce){.oil-art :is(img,video),.oil-copy{transform:none}.oil-art::after{opacity:.18}}
 
-html.showing-arrival {overflow:hidden}
-#arrival-film {position:fixed;inset:0;margin:0;border:0;padding:0;width:100%;max-width:none;height:100%;max-height:none;overflow:hidden;background:#5b4c63;color:white;opacity:1;transition:opacity 1s ease-in-out}
-#arrival-film[open] {display:grid;place-items:center}
-#arrival-film::backdrop {background:transparent}
-#arrival-film::before {content:'';position:absolute;inset:-12%;background:linear-gradient(125deg,#35213b66,transparent),url('/lumiere-ribbon-poster.jpg') center 58% / cover;filter:blur(55px)}
-#arrival-film video {position:relative;display:block;height:100%;width:100%;min-height:0;object-fit:contain}
-#arrival-film button {position:absolute;bottom:max(24px,env(safe-area-inset-bottom));right:clamp(18px,4vw,60px);padding:10px 19px;border-radius:30px;background:#2b1f32d9;color:white;border:1px solid #ffffff85;font:600 14px/1.4 system-ui}
-#arrival-film.revealing {opacity:0}
+.oil-art video{position:absolute;inset:0;opacity:0}.oil-art video.ready{opacity:1}
+@media(prefers-reduced-motion:reduce){.oil-art video{display:none}}
+
+product-hover,product-hover>span{position:relative;display:block;width:100%;min-width:0}
+.packshot:has(product-hover){grid-template: minmax(0,1fr) / minmax(0,1fr)}
+.packshot product-hover,.packshot product-hover>span,.oil-art product-hover,.oil-art product-hover>span{height:100%;min-height:0}
+product-hover img{display:block}
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+  product-hover{perspective:1100px}
+  product-hover>span{transition:transform 300ms cubic-bezier(.2,.7,.25,1),box-shadow 300ms ease}
+  product-hover[active]>span{transform:translateY(-5px) rotateX(var(--pitch)) rotateY(var(--yaw)) scale(1.03)}
+  .packshot product-hover[active]>span,.product-detail product-hover[active]>span{box-shadow:0 8px 18px -9px #46322255}
+  .oil-art product-hover>span::after{content:"";pointer-events:none;position:absolute;inset:0;opacity:0;background:linear-gradient(110deg,transparent 24%,#fff7dc55 50%,transparent 76%);transition:opacity 250ms ease;mix-blend-mode:soft-light}
+  .oil-art product-hover[active]>span::after{opacity:.28;transform:rotateY(var(--yaw))}
+}
+
+:root{--rose-ink:#58342f;--rose-accent:#824b40;--rose-paper:#fff9f4}
+body{background:var(--rose-paper);color:#322420}
+.announcement{background:var(--rose-ink);color:#fff6ef}
+.store-header,.header-main .utility{background:#f5dfcf}
+.header-main .brand{display:flex;align-items:center;justify-content:flex-start;padding:5px 0}
+.brand img{display:block;width:auto;height:78px;mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent),linear-gradient(0deg,transparent,#000 6%,#000 94%,transparent);mask-composite:intersect}
+.header-navigation{border-color:#d9b6a5}
+.service-strip,footer{background:#f3e9e2;color:var(--rose-ink)}
+.collection:has(.collection-filters){background:var(--rose-paper)}
+.collection-filters a[aria-current=page],.oil-discover{background:var(--rose-accent);color:white}
+.shelf{align-items:start}
+.shelf .sku{display:grid;grid-template-rows:subgrid;grid-row:span 6;align-items:start;align-content:start;row-gap:5px}
+.sku .packshot{position:relative;display:block;align-self:start;aspect-ratio:1;width:100%;min-height:0;margin:0 0 6px;background:#faf4ef}
+.sku .packshot product-hover{position:absolute;inset:0;width:100%;height:100%}
+.sku .packshot img{width:100%;height:100%;object-fit:contain;padding:4%}
+.sku .packshot product-hover>span{background:#fff}
+.sku .save-product{z-index:2}
+@media(max-width:700px){.brand img{height:54px}}
+
+.header-main .utility nav a,.header-main .utility nav button,.header-navigation .browse-menu summary{background:transparent}
+.packshot[href="#product/sqn-lumiere"] product-hover>span{background:#cbcbc5}
