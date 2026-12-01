@@ -2,3 +2,6 @@
 .env*
 supabase
 node_modules
+
+previews/
+tests/
