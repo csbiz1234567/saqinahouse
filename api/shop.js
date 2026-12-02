@@ -35,7 +35,7 @@ export default async function handler(req,res){
  res.setHeader('Cache-Control','private, no-store');
  try{
  const action=req.query.action || 'catalog';
- if(req.method==='GET'&&action==='config')return res.json({voucherTest:/^(sk|rk)_test_/.test(env.STRIPE_TEST_SECRET_KEY||''),live:!!(sql&&owner&&env.SUPABASE_PUBLISHABLE_KEY),url,key:env.SUPABASE_PUBLISHABLE_KEY||'',vapid:env.VAPID_PUBLIC_KEY||''});
+ if(req.method==='GET'&&action==='config')return res.json({voucherTest:/^(sk|rk|rkcs)_test_/.test(env.STRIPE_TEST_SECRET_KEY||''),live:!!(sql&&owner&&env.SUPABASE_PUBLISHABLE_KEY),url,key:env.SUPABASE_PUBLISHABLE_KEY||'',vapid:env.VAPID_PUBLIC_KEY||''});
  if(!sql)fail('Shop connection pending.',503);
  let chunks=[],length=0;
  for await(const chunk of req){length+=chunk.length;if(length>262144)fail('Request too large.',413);chunks.push(Buffer.from(chunk))}
@@ -58,7 +58,8 @@ export default async function handler(req,res){
  const admin=Boolean(user.email_confirmed_at) && (user.id===owner || (await sql`select 1 from saqina.managers where user_id=${user.id}`).length>0);
  if(action==='orders'&&req.method==='GET'){
  const orders=await sql`select o.*,coalesce((select jsonb_agg(to_jsonb(e) order by e.id) from saqina.events e where e.order_id=o.id),'[]') as history from saqina.orders o where ${admin} or buyer=${user.id} order by created desc`;
- return res.json({admin,orders});
+ const testOrders=admin&&env.STRIPE_TEST_SECRET_KEY?await sql`select id,qty,label,total,state,created_at from saqina.test_orders order by created_at desc`:[];
+ return res.json({admin,orders,testOrders});
  }
  if(req.method!=='POST')fail('Method unavailable.',405);
  if(action==='subscribe'){
@@ -77,7 +78,7 @@ export default async function handler(req,res){
  const items=[];let subtotal=0;
  for(const i of [...b.items].sort((a,c)=>String(a.id).localeCompare(String(c.id)))){
  const qty=integer(i.qty,1,99);
- const [p]=await tx`update saqina.products set available=available-${qty} where id=${i.id} and available>=${qty} returning *`;
+ const [p]=await tx`update saqina.products set available=available-${qty} where (id::text=${i.id} or catalog_key=${i.id}) and price is not null and available>=${qty} returning *`;
  if(!p)fail('Availability changed. Refresh your bag.');
  items.push({...p,qty});subtotal+=p.price*qty;
  }
@@ -95,11 +96,16 @@ export default async function handler(req,res){
  if(action==='settings'){
  await sql`update saqina.settings set rate=${integer(b.rate,0,100000)},pickup=${field(b.pickup)},returns=${field(b.returns,3000)},promo=${field(b.promo)},discount=${integer(b.discount,0,99)} where id`;
  }else if(action==='product'){
- const p={name:field(b.name),price:integer(b.price,1,9999999),eta:field(b.eta),photo:field(b.photo||'',1600)};
- if(!p.name||!p.eta||(p.photo&&!/^https:\/\//.test(p.photo)))fail('Check product name, dispatch estimate and photo URL.');
+ const p={name:field(b.name),price:b.price===null&&b.id?null:integer(b.price,1,9999999),eta:field(b.eta),photo:field(b.photo||'',1600)};
+ if(!p.name||!p.eta||(p.photo&&!/^https:\/\//.test(p.photo)&&!/^\/[a-zA-Z0-9_-]+\.(?:webp|png|jpg|jpeg)$/.test(p.photo)))fail('Check product name, dispatch estimate and photo URL.');
  const add=integer(b.adjust,-99999,99999);
- if(b.id){const changed=await sql`update saqina.products set ${sql(p)},available=available+${add} where id=${b.id} and available+${add}>=0 returning id`;if(!changed.length)fail('Insufficient remaining allocation.')}
+ if(b.id){const changed=await sql`update saqina.products set ${sql(p)},available=available+${add} where (id::text=${b.id} or catalog_key=${b.id}) and available+${add}>=0 returning id`;if(!changed.length)fail('Insufficient remaining allocation.')}
  else await sql`insert into saqina.products ${sql({...p,available:integer(add,0,99999)})}`;
+ }else if(action==='tracking'){
+ const carrier=field(b.carrier,100),number=field(b.tracking,120);
+ if(Boolean(carrier)!==Boolean(number))fail('Enter both a carrier and tracking number.');
+ const updated=await sql`update saqina.orders set carrier=${carrier},tracking_number=${number} where id=${b.id} and method='Delivery' and stage not in ('Awaiting payment','Payment expired') returning id`;
+ if(!updated.length)fail('Tracking is available for confirmed delivery orders.');
  }else if(action==='advance'){
  const changed=await sql.begin(async tx=>{const [o]=await tx`select * from saqina.orders where id=${b.id} for update`;
  const flow=[...stages,o?.method==='Pickup'?'Ready for pickup':'Out for delivery','Completed'];

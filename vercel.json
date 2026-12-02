@@ -25,6 +25,18 @@
       "regions": [
         "hnd1"
       ]
+    },
+    "api/test-voucher.js": {
+      "includeFiles": "server/supabase-root.crt",
+      "regions": [
+        "hnd1"
+      ]
+    },
+    "api/test-stripe-event.js": {
+      "includeFiles": "server/supabase-root.crt",
+      "regions": [
+        "hnd1"
+      ]
     }
   }
 }

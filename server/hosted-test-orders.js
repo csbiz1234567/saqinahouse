@@ -1,0 +1,59 @@
+import postgres from 'postgres';
+import Stripe from 'stripe';
+import {readFileSync} from 'node:fs';
+import {randomUUID} from 'node:crypto';
+
+export const origin='https://saqina-house.vercel.app';
+const key=process.env.STRIPE_TEST_SECRET_KEY||'';
+export const stripe=/^(sk|rk|rkcs)_test_/.test(key)?new Stripe(key):null;
+const db=process.env.SHOP_DATABASE_URL;
+const sql=db&&postgres(db,{ssl:{rejectUnauthorized:true,ca:readFileSync(new URL('./supabase-root.crt',import.meta.url),'utf8')},prepare:false,max:2,idle_timeout:10,connect_timeout:8});
+const fail=(message,status=400)=>{throw Object.assign(new Error(message),{status});};
+export async function memberFor(req){
+  const ticket=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('__Host-saqina-member='))?.slice('__Host-saqina-member='.length);
+  if(!ticket)fail('Sign in with Peekaa to continue.',401);
+  const r=await fetch('https://www.peekaa.asia/api/saqina-membership',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'verify',ticket}),signal:AbortSignal.timeout(10000)});
+  if(!r.ok)fail('Please sign in with Peekaa again.',r.status===401?401:503);
+  const {member}=await r.json();if(!member?.id)fail('Membership unavailable.',401);
+  return member;
+}
+export async function listOrders(member){
+  return sql`select id,voucher,period,label,qty,subtotal,total,state from saqina.test_orders where member=${member} order by created_at desc`;
+}
+export async function applyEvent(s){
+  if(s.livemode!==false||s.mode!=='payment'||s.metadata?.shop!=='saqina-hosted-test')return;
+  await sql.begin(async tx=>{
+    const [o]=await tx`select * from saqina.test_orders where id=${s.metadata.order} for update`;
+    if(!o||s.id!==o.session_id||s.currency!=='sgd'||s.amount_total!==o.total||s.amount_subtotal!==o.subtotal||s.total_details?.amount_discount!==o.subtotal-o.total)throw Error('Test order mismatch');
+    if(o.state!=='pending')return;
+    if(s.payment_status==='paid'||(s.payment_status==='no_payment_required'&&o.total===0)){
+      await tx`update saqina.test_orders set state='paid',paid_at=now() where id=${o.id}`;
+    }else if(s.status==='expired'||s.asyncFailed)await tx`update saqina.test_orders set state='expired' where id=${o.id}`;
+  });
+}
+export async function checkout(member,body){
+  const items=body?.items;
+  if(items?.length!==1||items[0].id!=='sqn-test-oil'||!Number.isInteger(items[0].qty)||items[0].qty<1||items[0].qty>99)fail('Use the sandbox face oil for test checkout.');
+  const v=member.wallet?.benefits?.find(b=>b.id===body.voucherId&&b.available&&b.label==='20% off the whole bill'&&b.percent===20);
+  if(!member.wallet?.joined||!v||(v.expires&&Date.parse(v.expires)<=Date.now()))fail('The selected test voucher is unavailable.');
+  const qty=items[0].qty,subtotal=2000*qty,total=subtotal*0.8,period=v.expires||'ever';
+  const {data:[price]}=await stripe.prices.list({lookup_keys:['saqina-test-oil'],active:true,limit:1});
+  if(!price||price.livemode!==false||price.currency!=='sgd'||price.unit_amount!==2000||price.type!=='one_time')fail('Test price unavailable.',503);
+  const [o]=await sql`insert into saqina.test_orders(id,member,voucher,period,label,percent,qty,subtotal,total)
+    values(${randomUUID()},${member.id},${v.id},${period},${v.label},20,${qty},${subtotal},${total})
+    on conflict(member,voucher,period) where state in ('pending','paid') do update set member=excluded.member returning *`;
+  if(o.state==='paid')fail('You have already used this test voucher.');
+  if(o.session_id){
+    const s=await stripe.checkout.sessions.retrieve(o.session_id);
+    if(s.status==='expired'){await applyEvent(s);return checkout(member,body);}
+    if(s.status==='complete'){await applyEvent(s);return {url:origin+'/#test-order/'+o.id};}
+    if(o.qty!==qty)fail('An open checkout already reserves this voucher. Restore the original quantity of '+o.qty+' or wait for it to expire.');
+    return {order:o.id,url:s.url};
+  }
+  if(o.qty!==qty)fail('An existing checkout has a different quantity.');
+  const coupon=await stripe.coupons.create({percent_off:20,name:v.label,duration:'once',max_redemptions:1},{idempotencyKey:'voucher-'+o.id});
+  const s=await stripe.checkout.sessions.create({mode:'payment',line_items:[{price:price.id,quantity:qty}],discounts:[{coupon:coupon.id}],metadata:{shop:'saqina-hosted-test',order:o.id},success_url:origin+'/#test-order/'+o.id,cancel_url:origin+'/#bag'},{idempotencyKey:'checkout-'+o.id});
+  if(s.livemode!==false||s.amount_total!==total)throw Error('Unexpected checkout total');
+  await sql`update saqina.test_orders set session_id=${s.id} where id=${o.id}`;
+  return {order:o.id,url:s.url};
+}
