@@ -107,4 +107,9 @@ body{background:var(--rose-paper);color:#322420}
 @media(max-width:700px){.brand img{height:54px}}
 
 .header-main .utility nav a,.header-main .utility nav button,.header-navigation .browse-menu summary{background:transparent}
-.packshot[href="#product/sqn-lumiere"] product-hover>span{background:#cbcbc5}
+.packshot[data-id="sqn-lumiere"] product-hover>span{background:#cbcbc5}
+
+.sku button.packshot{padding:0;border:0;border-radius:0}
+.header-main #mini-bag.floating{position:fixed;top:12px;right:12px}
+.bag-quantity{display:inline-flex;align-items:center;gap:.5rem}
+.bag-quantity button{min-width:32px;min-height:32px;padding:2px 8px}
