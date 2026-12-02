@@ -128,7 +128,7 @@ memberDialog.addEventListener('click',e=>{
  const box=memberDialog.getBoundingClientRect();
  if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)memberDialog.close();
 });
-const draft=checkoutDraft(peekaa);
+const draft=sandbox?checkoutDraft(peekaa):null;
 let draftLoaded=false;
 function checkoutChoice(){
  if(!sandbox)return '';
