@@ -9,6 +9,7 @@ test('test checkout uses merchant prices and a verified member voucher',async()=
  checkout:{sessions:{create:async s=>{requests.push(s);return {livemode:false,url:'https://checkout.stripe.com/test-fixture'}}}}};
  const args={stripe,member,items:[{id:'oil',qty:2,price:1}],voucherId:'v1',origin:'https://saqina-house.vercel.app'};
  await testVoucherCheckout(args);
+ assert.deepEqual(requests[1].allowed_payment_method_types,['card','paynow']);
  assert.equal(requests[0].percent_off,10);assert.equal(requests[0].max_redemptions,1);
  assert.deepEqual(requests[1].discounts,[{coupon:requests[0].id}]);assert.deepEqual(requests[1].line_items,[{price:'price_fixture',quantity:2}]);
  await assert.rejects(testVoucherCheckout({...args,voucherId:'someone-elses'}));

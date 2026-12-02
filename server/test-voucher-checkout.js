@@ -22,7 +22,7 @@ export async function testVoucherCheckout({stripe,member,items,voucherId,origin}
       name:String(benefit.label).slice(0,40),...(benefit.expires?{redeem_by:Math.floor(Date.parse(benefit.expires)/1000)}:{})},{idempotencyKey:couponId});
   }
   if(coupon.livemode!==false || !coupon.valid || coupon.percent_off!==Number(benefit.percent))throw Error('This test voucher is no longer available.');
-  const checkout=await stripe.checkout.sessions.create({mode:'payment',line_items:lines,discounts:[{coupon:couponId}],
+  const checkout=await stripe.checkout.sessions.create({mode:'payment',allowed_payment_method_types:['card','paynow'],line_items:lines,discounts:[{coupon:couponId}],
     metadata:{shop:'saqina-test',voucher:couponId},success_url:origin+'/#account',cancel_url:origin+'/#bag'});
   if(checkout.livemode!==false||!checkout.url)throw Error('Test checkout unavailable.');
   return {url:checkout.url};

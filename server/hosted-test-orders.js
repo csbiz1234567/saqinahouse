@@ -52,7 +52,7 @@ export async function checkout(member,body){
   }
   if(o.qty!==qty)fail('An existing checkout has a different quantity.');
   const coupon=await stripe.coupons.create({percent_off:20,name:v.label,duration:'once',max_redemptions:1},{idempotencyKey:'voucher-'+o.id});
-  const s=await stripe.checkout.sessions.create({mode:'payment',line_items:[{price:price.id,quantity:qty}],discounts:[{coupon:coupon.id}],metadata:{shop:'saqina-hosted-test',order:o.id},success_url:origin+'/#test-order/'+o.id,cancel_url:origin+'/#bag'},{idempotencyKey:'checkout-'+o.id});
+  const s=await stripe.checkout.sessions.create({mode:'payment',allowed_payment_method_types:['card','paynow'],line_items:[{price:price.id,quantity:qty}],discounts:[{coupon:coupon.id}],metadata:{shop:'saqina-hosted-test',order:o.id},success_url:origin+'/#test-order/'+o.id,cancel_url:origin+'/#bag'},{idempotencyKey:'checkout-'+o.id});
   if(s.livemode!==false||s.amount_total!==total)throw Error('Unexpected checkout total');
   await sql`update saqina.test_orders set session_id=${s.id} where id=${o.id}`;
   return {order:o.id,url:s.url};

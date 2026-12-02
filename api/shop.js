@@ -43,8 +43,8 @@ export default async function handler(req,res){
  if(action==='webhook'&&req.method==='POST'){
    if(!stripe||!env.STRIPE_WEBHOOK_SECRET)fail('Payments unavailable.',503);
    let e;try{e=stripe.webhooks.constructEvent(raw,req.headers['stripe-signature'],env.STRIPE_WEBHOOK_SECRET)}catch{fail('Invalid signature.',400)}
-   const s=e.data.object,paid=e.type==='checkout.session.completed'&&s.payment_status==='paid';
-   if(s.metadata?.shop==='saqina'&&(paid||e.type==='checkout.session.expired') && await payment(s.metadata.order,paid))await notify(s.metadata.order,paid?stages[0]:'Payment expired');
+   const s=e.data.object,paid=['checkout.session.completed','checkout.session.async_payment_succeeded'].includes(e.type)&&s.payment_status==='paid';
+   if(s.metadata?.shop==='saqina'&&(paid||['checkout.session.expired','checkout.session.async_payment_failed'].includes(e.type)) && await payment(s.metadata.order,paid))await notify(s.metadata.order,paid?stages[0]:'Payment expired');
    return res.json({ok:true});
  }
  const b=raw.length?JSON.parse(raw):{};
@@ -89,7 +89,7 @@ export default async function handler(req,res){
  return total;
  });
  let session;
- try{session=await stripe.checkout.sessions.create({mode:'payment',payment_method_types:['card'],expires_at:Math.floor(Date.now()/1000)+1860,metadata:{shop:'saqina',order:id},line_items:[{quantity:1,price_data:{currency:'sgd',unit_amount:total,product_data:{name:'Saqina House pre-order '+id.slice(0,8)}}}],success_url:env.SHOP_ORIGIN+'/#orders',cancel_url:env.SHOP_ORIGIN+'/#bag'},{idempotencyKey:id})}catch(e){if(e.type==='StripeInvalidRequestError')await payment(id,false);throw e}
+ try{session=await stripe.checkout.sessions.create({mode:'payment',allowed_payment_method_types:['card','paynow'],expires_at:Math.floor(Date.now()/1000)+1860,metadata:{shop:'saqina',order:id},line_items:[{quantity:1,price_data:{currency:'sgd',unit_amount:total,product_data:{name:'Saqina House pre-order '+id.slice(0,8)}}}],success_url:env.SHOP_ORIGIN+'/#orders',cancel_url:env.SHOP_ORIGIN+'/#bag'},{idempotencyKey:id})}catch(e){if(e.type==='StripeInvalidRequestError')await payment(id,false);throw e}
  return res.json({redirect:session.url});
  }else{
  if(!admin)fail('Owner access required.',403);
