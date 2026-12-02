@@ -25,13 +25,11 @@ class OilFeature extends HTMLElement {
       frame = 0;
       const bounds = this.getBoundingClientRect();
       const start = Math.max(0, scrollY + bounds.top - innerHeight * .7);
-      const end = Math.max(start + 1, scrollY + bounds.bottom - innerHeight * .2);
-      const progress = Math.max(0, Math.min(1, (scrollY - start) / (end - start)));
-      // Move quickly on a short swipe, with visible motion through the entire section.
-      const gain = touch.matches ? 3.5 : 3;
-      const filmProgress = gain * progress / (1 + (gain - 1) * progress);
+      // Use one scroll distance and frame timeline across responsive layouts.
+      const progress = Math.max(0, Math.min(1, (scrollY - start) / 720));
+      const filmProgress = 3.5 * progress / (1 + 2.5 * progress);
+      const index = Math.round(filmProgress * 71);
       if (touch.matches && context) {
-        const index = Math.round(filmProgress * 71);
         const sheet = Math.floor(index / 12);
         const image = loadSheet(sheet);
         if (image.complete && image.naturalWidth && painted !== index) {
@@ -53,7 +51,7 @@ class OilFeature extends HTMLElement {
           video.src = '/cell-repair-scroll.mp4';
         }
         if (video.readyState >= 2 && !video.seeking && Number.isFinite(video.duration)) {
-          const target = filmProgress * Math.max(0, video.duration - 1 / 30);
+          const target = (index / 71) * Math.max(0, video.duration - 1 / 30);
           if (Math.abs(video.currentTime - target) > .012) video.currentTime = target;
         }
       }
