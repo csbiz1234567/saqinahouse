@@ -59,7 +59,7 @@ export async function manage(sql,b,actor,carrierEvent=null){
  if(kind==='Stock'){
  const n=b.qty
  check(Number.isInteger(n)&&n>0&&n<=99999&&typeof b.note==='string'&&b.note.trim()&&b.note.length<=300)
- const [a,c]=({Receive:[n,-n],Incoming:[0,n],Increase:[n,0],Decrease:[-n,0]})[b.mode]||[]
+ const [a,c]=({Receive:[n,-n],Incoming:[0,n],'Reduce incoming':[0,-n],Increase:[n,0],Decrease:[-n,0]})[b.mode]||[]
  check(a!==undefined)
  await t`select set_config('shop.reason',${b.mode+' · '+b.note},true)`
  check((await t`update saqina.products set physical=physical+${a},incoming=incoming+${c} where id=${id} and revision=${b.rev} returning id`).length)

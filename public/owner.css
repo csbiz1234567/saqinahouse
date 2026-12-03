@@ -113,3 +113,7 @@ body.owner-view{background:#faf6f1;margin:0}
 #ow tbody td:last-child button{padding:6px}
 #ow .metrics .metric{min-width:0;overflow-wrap:anywhere}
 }
+#ow .box button.quick-cell{display:inline-block;max-width:100%;background:transparent;color:inherit;font:inherit;text-align:left;border:1px solid transparent;padding:4px 5px;margin:-4px -5px;border-radius:4px;overflow-wrap:anywhere;cursor:pointer}
+#ow .box button.quick-cell:is(:hover,:focus-visible){background:#f8eee7;border-color:#c49789;color:#733d34}
+#ow [data-review]{font-weight:bold;overflow-wrap:anywhere}
+@media(hover:none){#ow .box button.quick-cell{text-decoration:underline dotted #ad8478;text-underline-offset:4px}}
