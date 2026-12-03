@@ -1,7 +1,7 @@
 import {workspace} from './owner.js';
 import {member as peekaaMember, readMember, openPeekaa, signOutMember} from './peekaa-member.js';
 import './product-hover.js';
-import { opening } from './lumiere-opening.js';
+import { opening, warmFilm } from './lumiere-opening.js';
 import {productCategories, categoryOf, matchesCategory} from './product-categories.js';
 import {managedCatalog} from './managed-catalog.js';
 import {checkoutDraft} from './checkout-draft.js';
@@ -10,6 +10,13 @@ import {createClient} from '@supabase/supabase-js';
 const $=s=>document.querySelector(s), main=$('#main');
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>'S$'+(n/100).toFixed(2);
+// The public catalogue needs no session. Start it alongside configuration.
+const landing = ['', '#shop', '#beauty'].includes(location.hash);
+let firstCatalog = landing ? fetch('/api/shop?action=catalog')
+  .then(response => response.ok ? response.json() : null)
+  .catch(() => null) : null;
+let firstMember = landing ? readMember() : null;
+if (landing) warmFilm();
 const demoKey='saqina-preview-v1', cfg=await fetch('/api/shop?action=config').then(r=>r.json());
 const sandbox=cfg.localCheckout===true && !cfg.live;
 const live=cfg.live, auth=live?createClient(cfg.url,cfg.key):null;
@@ -237,15 +244,19 @@ function memberAccount(){
 }
 function account(){if(sandbox)return '<h1>Peekaa account</h1>'+(currentMember?'<div class="card"><strong>'+esc(state.profiles?.[currentMember]||'Member')+'</strong><p id="wallet-balance"></p>'+button('Sign out','member-logout')+'</div>':button('Log In/Sign Up','handoff'))+btn(items().length?'Return to bag':'Shop beauty',items().length?'bag':'beauty');return '<h1>Account &amp; alerts</h1>'+(live&&!session?'<form class="panel" id="login">'+input('Email','email','','type="email" required')+input('Password','password','','type="password" required minlength="8"')+'<button>Sign in</button> <button name="signup">Create account</button> <button name="link" formnovalidate>Email sign-in link</button></form>':(live?button('Sign out','logout'):'<p>Sample orders and owner changes are saved on this browser.</p>'))+'<h2>Home screen</h2><p>On iPhone or iPad, open in Safari, tap Share, then Add to Home Screen. On Android, use Install app in the browser menu.</p>'+(live&&session&&cfg.vapid?button('Enable order alerts','alerts'):'<p>Order history is available under My orders. Device alerts require a connected shop and notification permission.</p>')}
 async function render(){try{
+ const initial = firstCatalog;
+ firstCatalog = null;
+ const membership = live ? firstMember ?? readMember() : null;
+ firstMember = null;
  session=auth?(await auth.auth.getSession()).data.session:null;
- state=live?await api('catalog'):JSON.parse(localStorage.getItem(demoKey)||'null')||structuredClone(seed);
+ state=live?((await initial) ?? await api('catalog')):JSON.parse(localStorage.getItem(demoKey)||'null')||structuredClone(seed);
  state.products=managedCatalog(state.products).filter(p=>!live||p.visible===true);
  if(cfg.voucherTest)state.products.push(testItem);
  const data=live?(session?await api('orders'):{admin:false,orders:[]}):{admin:true,orders:state.orders};
  admin=data.admin;orders=data.orders;ownerTestOrders=data.testOrders||[];syncQueue=data.syncQueue||[];if(!sandbox||!draftLoaded){bag=JSON.parse(localStorage.getItem(bagKey())||'{}');if(sandbox){bag=await draft.load(bag);draftLoaded=true;}}
  $('#mode').textContent=live?'Overseas pre-orders · All prices in SGD':(sandbox?'Local Peekaa wallet · Test payments':'Sample shop · Changes stay on this device · No payments');
  if(sandbox)currentMember=(await peekaa('session',{})).id;
- if(live)await readMember();
+ await membership;
  clearTimeout(receiptTimer);sandboxOrders=[];sandboxReadError=false;
  if(cfg.voucherTest&&peekaaMember&&/^#(bag|test-order|account|orders)/.test(location.hash)){
    try{const r=await fetch('/api/test-voucher',{cache:'no-store'});if(!r.ok)throw Error();sandboxOrders=(await r.json()).orders;}catch{sandboxReadError=true;}

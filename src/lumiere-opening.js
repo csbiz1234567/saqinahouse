@@ -1,8 +1,25 @@
 // Native page scroll drives a paused film. The still is visible while media loads.
+const motionAllowed = () => !matchMedia('(prefers-reduced-motion: reduce)').matches && !navigator.connection?.saveData;
+let preparedFilm;
+export function warmFilm() {
+  if (!motionAllowed() || matchMedia('(pointer: coarse)').matches) return;
+  preparedFilm = document.createElement('video');
+  preparedFilm.muted = true;
+  preparedFilm.playsInline = true;
+  preparedFilm.setAttribute('aria-hidden', 'true');
+  preparedFilm.preload = 'auto';
+  preparedFilm.src = '/cell-repair-scroll.mp4';
+}
+
 class OilFeature extends HTMLElement {
   connectedCallback() {
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-    const video = this.querySelector('video');
+    let video = this.querySelector('video');
+    if (preparedFilm && motionAllowed() && !matchMedia('(pointer: coarse)').matches) {
+      video.replaceWith(preparedFilm);
+      video = preparedFilm;
+      preparedFilm = null;
+    }
     const touch = matchMedia('(pointer: coarse)');
     const canvas = this.querySelector('canvas');
     const context = canvas.getContext('2d');
@@ -18,15 +35,16 @@ class OilFeature extends HTMLElement {
       }
       return sheets.get(index);
     };
-    const motionAllowed = () => !reduced.matches && !navigator.connection?.saveData;
+
     let frame = 0;
     let visible = false;
+    const scrollDistance = 480;
     const draw = () => {
       frame = 0;
       const bounds = this.getBoundingClientRect();
       const start = Math.max(0, scrollY + bounds.top - innerHeight * .7);
       // Use one scroll distance and frame timeline across responsive layouts.
-      const progress = Math.max(0, Math.min(1, (scrollY - start) / 720));
+      const progress = Math.max(0, Math.min(1, (scrollY - start) / scrollDistance));
       const filmProgress = 3.5 * progress / (1 + 2.5 * progress);
       const index = Math.round(filmProgress * 71);
       if (touch.matches && context) {
@@ -73,6 +91,7 @@ class OilFeature extends HTMLElement {
     };
     touch.addEventListener('change', preference);
     video.addEventListener('loadeddata', ready);
+    if (video.readyState >= 2) ready();
     video.addEventListener('seeked', update);
     video.addEventListener('error', fallback);
     const observe = new IntersectionObserver(([entry]) => {
