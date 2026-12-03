@@ -8,14 +8,15 @@ const sum=(a,k)=>a.reduce((n,p)=>n+p[k],0)
 const status=p=>p.preorder?'Pre-order':!p.available?'Out of stock':p.available<=p.threshold?'Low stock':'In stock'
 const tabs=['All products','In stock','Low stock','Out of stock','Pre-order']
 const btn=(label,key='',cls='')=>`<button type="button" class="${cls}" data-do="${key}">${label}</button>`
-export function workspace(root,{products,activity,orders,api,render,esc:E,money,salesSummary,settings}){
+export function workspace(root,{products,activity,orders,ownerTestOrders=[],api,render,esc:E,money,salesSummary,settings}){
  const rows=products.map(p=>{
  const seed=menuCatalog.find(x=>x.id===p.catalog_key)
  return {...p,sku:p.catalog_key||p.id,size:p.size??seed?.size??'',cat:categoryOf({...seed,...p})}
  }).sort((a,b)=>Number(b.cat==='oils')-Number(a.cat==='oils')||a.name.localeCompare(b.name))
  const chosen=new Set(),low=rows.filter(p=>p.available<=p.threshold)
  const paid=orders.filter(o=>o.payment==='Paid')
- const groups={All:orders,Pending:orders.filter(o=>o.payment==='Pending'),Dispatch:paid.filter(o=>['Awaiting stock','Packing','Ready to ship'].includes(o.fulfilment)),Overdue:paid.filter(o=>o.method==='Delivery'&&o.items.some(i=>i.due&&Date.parse(i.due)<Date.now()&&o.parcels.filter(p=>['Returned','Delivered'].includes(p.status)).reduce((n,p)=>n+(p.units[i.id]||0),0)<i.qty)&&o.fulfilment!=='Cancelled')}
+ const tests=ownerTestOrders.map(t=>({...t,sandbox:true,payment:t.state==='paid'?'Paid':t.state,method:'Test delivery',buyer:'Stripe sandbox',destination:'No real shipment · '+t.physical+' on hand · '+t.reserved+' reserved · '+(t.peekaa_used_at?'Peekaa test voucher used':'No wallet receipt yet'),items:[{id:'sqn-test-oil',name:'Test face oil',price:2000,qty:t.qty,eta:'Test only'}],history:t.timeline}))
+ const groups={All:orders,'Stripe test':tests,Pending:orders.filter(o=>o.payment==='Pending'),Dispatch:paid.filter(o=>['Awaiting stock','Packing','Ready to ship'].includes(o.fulfilment)),Overdue:paid.filter(o=>o.method==='Delivery'&&o.items.some(i=>i.due&&Date.parse(i.due)<Date.now()&&o.parcels.filter(p=>['Returned','Delivered'].includes(p.status)).reduce((n,p)=>n+(p.units[i.id]||0),0)<i.qty)&&o.fulfilment!=='Cancelled')}
  const moneyOf=p=>p.price==null?'$-':money(p.price)
  const options=(a,v)=>a.map(([k,l])=>`<option value="${E(k)}" ${v===k?'selected':''}>${E(l)}</option>`).join('')
  const photo=p=>p.photo?`<img alt="" src="${E(p.photo)}">`:''
@@ -119,8 +120,8 @@ export function workspace(root,{products,activity,orders,api,render,esc:E,money,
  if(cmd==='edit'||cmd==='bulk')return editor(p,cmd==='bulk')
  if(cmd==='stock')return modal('Adjust stock',select('Product','id',rows.map(r=>[r.id,r.name+' · '+r.sku]),id)+select('Movement','mode',[['Increase','Add on hand'],['Decrease','Deduct on hand'],['Incoming','Add incoming'],['Receive','Receive against incoming']])+input('Units','qty',1,'number','required min="1"')+input('Reason / reference','note','','text','required'),'Record movement',f=>({...f,kind:'Stock',qty:+f.qty,rev:rows.find(x=>x.id===f.id).revision}))
  if(cmd==='order'){
- const o=orders.find(x=>x.id===id)
- return modal(next+' · #'+id.slice(0,8),next==='Shipped'?input('Courier / pickup','courier',o.method==='Pickup'?'Pickup':'')+input('Tracking number','tracking')+remaining(o).map(i=>input(E(i.name),i.id,i.qty,'number','min="0" max="'+i.qty+'" required')).join(''):next==='Delivered'?input('Delivery evidence or proof reference','evidence','','text','required'):'Confirm '+next+'? '+(next==='Returned'?'All units in this parcel will be restocked.':'')+(['Cancelled','Returned'].includes(next)?' Review refunds separately in Stripe.':''),'Confirm',f=>({kind:'Order',id,next,parcel,previous:o.parcels,from:o.fulfilment,courier:f.courier,tracking:f.tracking,evidence:f.evidence,units:Object.fromEntries(remaining(o).map(i=>[i.id,+f[i.id]]))}))
+ const o=groups[queue].find(x=>x.id===id)
+ return modal(next+' · #'+id.slice(0,8),next==='Shipped'?input('Courier / pickup','courier',o.method==='Pickup'?'Pickup':'')+input('Tracking number','tracking')+remaining(o).map(i=>input(E(i.name),i.id,i.qty,'number','min="0" max="'+i.qty+'" required')).join(''):next==='Delivered'?input('Delivery evidence or proof reference','evidence','','text','required'):'Confirm '+next+'? '+(next==='Returned'?'All units in this parcel will be restocked.':'')+(['Cancelled','Returned'].includes(next)?' Review refunds separately in Stripe.':''),'Confirm',f=>({kind:'Order',sandbox:!!o.sandbox,id,next,parcel,previous:o.parcels,from:o.fulfilment,courier:f.courier,tracking:f.tracking,evidence:f.evidence,units:Object.fromEntries(remaining(o).map(i=>[i.id,+f[i.id]]))}))
  }
  chosen.clear();if(cmd!=='tab'){query='';category=''}filter=tabs[0];queue='All'
  if(cmd==='nav')page=pages[id]

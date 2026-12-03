@@ -4,6 +4,7 @@ export const productCategories = [
  ['body','Body care'],['sets','Sets & kits'],['dressings','Skin dressings']
 ];
 export function categoryOf(p){
+ if(productCategories.some(([key])=>key!=='all'&&key===p.category_key))return p.category_key;
  if(p.category==='Face oils')return 'oils';
  const n=p.name.toLowerCase();
  if(/dressing/.test(n))return 'dressings';

@@ -1,0 +1,13 @@
+// Sandbox ledger only. No live loyalty points or entitlements are modified.
+export async function syncTestWallet(sql,id){
+ const [o]=await sql`select id,member,voucher,period from saqina.test_orders where id=${id} and state='paid' and peekaa_used_at is null`
+ if(!o)return
+ const r=await fetch('https://gadpooereceldfpfxsod.supabase.co/rest/v1/rpc/saqina_test_redeem',{
+ method:'POST',signal:AbortSignal.timeout(8000),
+ headers:{'Content-Type':'application/json',apikey:process.env.PEEKAA_WALLET_PUBLIC_KEY,'x-saqina-test-writer':process.env.PEEKAA_TEST_WRITER},
+ body:JSON.stringify({p_order:o.id,p_member:o.member,p_voucher:o.voucher,p_period:o.period})})
+ if(!r.ok)throw Error('Test wallet sync pending')
+ const stamp=await r.json()
+ if(!Number.isFinite(Date.parse(stamp)))throw Error('Missing redemption receipt')
+ await sql`update saqina.test_orders set peekaa_used_at=${stamp} where id=${id} and state='paid' and peekaa_used_at is null`
+}

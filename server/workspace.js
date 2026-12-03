@@ -10,7 +10,8 @@ export async function manage(sql,b,actor,carrierEvent=null){
  await t`select set_config('shop.actor',${actor},true),set_config('shop.reason',${kind},true)`
  if(kind==='Order'){
  await t`select set_config('shop.reason',${b.next+' '+id},true)`
- const [o]=await t`select * from saqina.orders where id=${id} for update`
+ const [o]=b.sandbox===true?await t`select *,initcap(state) as payment from saqina.test_orders where id=${id} for update`:await t`select * from saqina.orders where id=${id} for update`
+ if(b.sandbox===true&&o)o.items=[{id:'sqn-test-oil',qty:o.qty}]
  check(o?.payment==='Paid'&&o.fulfilment!=='Cancelled'&&(carrierEvent||(JSON.stringify(o.parcels)===JSON.stringify(b.previous)&&o.fulfilment===b.from)),'Order changed. Refresh before updating.')
  const p=o.parcels.find(x=>x.id===b.parcel)
  const {next,evidence='',courier='',tracking=''}=b
@@ -25,7 +26,7 @@ export async function manage(sql,b,actor,carrierEvent=null){
  const event={...(carrierEvent?{time:carrierEvent.time,eventId:carrierEvent.eventId}:{}),next,actor,at:new Date().toISOString(),evidence}
  if(next==='Delivered')check(evidence.trim(),'Enter delivery evidence.')
  let state=next
- const move=async(i,n,r)=>{await t`update saqina.products set physical=physical+${n},reserved=reserved+${r} where id=${i.id}`}
+ const move=async(i,n,r)=>{if(b.sandbox===true)return t`update saqina.test_stock set physical=physical+${n},reserved=reserved+${r} where singleton`;await t`update saqina.products set physical=physical+${n},reserved=reserved+${r} where id=${i.id}`}
  if(p){
  if(next==='Returned')for(const i of o.items)if(p.units[i.id])await move(i,p.units[i.id],0)
  p.status=next;p.timeline.push(event)
@@ -45,6 +46,11 @@ export async function manage(sql,b,actor,carrierEvent=null){
  }else check(!o.parcels.length)
  if(o.parcels.length)state=remaining(o).length?'Ready to ship':o.parcels.every(x=>x.status===o.parcels[0].status)?o.parcels[0].status:o.parcels.every(x=>['Delivered','Returned'].includes(x.status))?'Closed':'Split shipment'
  const stage=state==='Delivered'?'Completed':state
+ if(b.sandbox===true){
+ await t`update saqina.test_orders set parcels=${t.json(o.parcels)},fulfilment=${state},timeline=timeline||${t.json([{stage:next,actor,at:event.at}])}::jsonb where id=${id}`
+ await log('Test · '+next,{id,evidence})
+ return
+ }
  await t`update saqina.orders set parcels=${t.json(o.parcels)},fulfilment=${state},stage=${stage} where id=${id}`
  await t`insert into saqina.events(order_id,stage) values(${id},${next})`
  await log(next,{id,parcel:b.parcel||o.parcels.at(-1)?.id||null,evidence})

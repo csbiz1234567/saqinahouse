@@ -1,3 +1,4 @@
+import {syncTestWallet} from './test-wallet.js';
 import postgres from 'postgres';
 import Stripe from 'stripe';
 import {readFileSync} from 'node:fs';
@@ -18,7 +19,9 @@ export async function memberFor(req){
   return member;
 }
 export async function listOrders(member){
-  return sql`select id,voucher,period,label,qty,subtotal,total,state from saqina.test_orders where member=${member} order by created_at desc`;
+  const pending=await sql`select id from saqina.test_orders where member=${member} and state='paid' and peekaa_used_at is null limit 5`;
+  await Promise.allSettled(pending.map(o=>syncTestWallet(sql,o.id)));
+  return sql`select id,voucher,period,label,qty,subtotal,total,state,peekaa_used_at,fulfilment from saqina.test_orders where member=${member} order by created_at desc`;
 }
 export async function applyEvent(s){
   if(s.livemode!==false||s.mode!=='payment'||s.metadata?.shop!=='saqina-hosted-test')return;
@@ -30,6 +33,7 @@ export async function applyEvent(s){
       await tx`update saqina.test_orders set state='paid',paid_at=now() where id=${o.id}`;
     }else if(s.status==='expired'||s.asyncFailed)await tx`update saqina.test_orders set state='expired' where id=${o.id}`;
   });
+  await syncTestWallet(sql,s.metadata.order);
 }
 export async function checkout(member,body){
   const items=body?.items;
