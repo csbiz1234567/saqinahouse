@@ -1,0 +1,134 @@
+import {productCategories,categoryOf} from './product-categories.js'
+import {menuCatalog} from './menu-catalog.js'
+import {steps,remaining} from './fulfilment.js'
+let page='Inventory',filter='All products',category='',query='',queue='All'
+const pages=['Overview','Inventory','Orders & delivery','Categories','Activity log','Settings']
+const cats=productCategories.slice(1),names=Object.fromEntries(cats)
+const sum=(a,k)=>a.reduce((n,p)=>n+p[k],0)
+const status=p=>p.preorder?'Pre-order':!p.available?'Out of stock':p.available<=p.threshold?'Low stock':'In stock'
+const tabs=['All products','In stock','Low stock','Out of stock','Pre-order']
+const btn=(label,key='',cls='')=>`<button type="button" class="${cls}" data-do="${key}">${label}</button>`
+export function workspace(root,{products,activity,orders,api,render,esc:E,money,salesSummary,settings}){
+ const rows=products.map(p=>{
+ const seed=menuCatalog.find(x=>x.id===p.catalog_key)
+ return {...p,sku:p.catalog_key||p.id,size:p.size??seed?.size??'',cat:categoryOf({...seed,...p})}
+ }).sort((a,b)=>Number(b.cat==='oils')-Number(a.cat==='oils')||a.name.localeCompare(b.name))
+ const chosen=new Set(),low=rows.filter(p=>p.available<=p.threshold)
+ const paid=orders.filter(o=>o.payment==='Paid')
+ const groups={All:orders,Pending:orders.filter(o=>o.payment==='Pending'),Dispatch:paid.filter(o=>['Awaiting stock','Packing','Ready to ship'].includes(o.fulfilment)),Overdue:paid.filter(o=>o.method==='Delivery'&&o.items.some(i=>i.due&&Date.parse(i.due)<Date.now()&&o.parcels.filter(p=>['Returned','Delivered'].includes(p.status)).reduce((n,p)=>n+(p.units[i.id]||0),0)<i.qty)&&o.fulfilment!=='Cancelled')}
+ const moneyOf=p=>p.price==null?'$-':money(p.price)
+ const options=(a,v)=>a.map(([k,l])=>`<option value="${E(k)}" ${v===k?'selected':''}>${E(l)}</option>`).join('')
+ const photo=p=>p.photo?`<img alt="" src="${E(p.photo)}">`:''
+ const card=(label,value,note,key,icon)=>btn(`<span>${label}<i>${icon}</i></span><b>${value}</b><small>${note}</small>`,key,'metric')
+ const $=s=>root.querySelector(s)
+ const list=()=>rows.filter(p=>(!category||category===p.cat)&&[p.name,p.sku].join(' ').toLowerCase().includes(query.toLowerCase())&&(filter===tabs[0]||status(p)===filter||filter==='Review'&&low.includes(p)))
+ function table(){
+ const a=list()
+ $('#results').innerHTML=`<div class="scroll"><table><thead><tr><th><input aria-label="Select all filtered products" type="checkbox" data-all ${a.length&&a.every(p=>chosen.has(p))?'checked':''}></th>${['Product / SKU','Price','On hand','Reserved','Available','Incoming','Delivery ETA','Status',''].map(l=>'<th>'+l+'</th>').join('')}</tr></thead><tbody>${a.map(p=>`<tr><td><input type="checkbox" aria-label="Select ${E(p.name)}" data-pick="${p.id}" ${chosen.has(p)?'checked':''}></td><td><div class="identity">${photo(p)}<div><strong>${E(p.name)}</strong><small>${E(p.sku)} · ${E(names[p.cat])}${p.visible?'':' · Hidden'}</small></div></div></td><td>${moneyOf(p)}</td><td>${p.physical}</td><td>${p.reserved}</td><td><strong>${p.available}</strong></td><td>${p.incoming}</td><td>${E(p.eta)}</td><td><span class="pill s${tabs.indexOf(status(p))}">${status(p)}</span></td><td>${btn('Edit','edit:'+p.id,'link')}${btn('＋','stock:'+p.id,'link')}</td></tr>`).join('')}</tbody></table></div><p class="pad">${a.length} of ${rows.length} products · ${chosen.size} selected</p>`
+ $('[data-do="bulk"]').textContent=chosen.size?'Bulk edit ('+chosen.size+')':'Edit filtered ('+a.length+')'
+ }
+ function draw(){
+ root.innerHTML=`<div id="ow"><aside><h2>Saqina House</h2><small>OWNER WORKSPACE</small><h4>MANAGE STORE</h4>${pages.map((l,i)=>btn('<span>'+['⊞','◇','▤','▱','◷','⚙'][i]+'</span>'+l,'nav:'+i,page===l?'active':'')).join('')}<div class="base">Saqina House · Beauty<small>Singapore · SGD</small><a href="#beauty">View shop ↗</a></div></aside><section><div class="bar">Owner dashboard / ${page}<strong>SH</strong></div><div class="heading"><div><h1>${page}</h1>${page==='Inventory'?'<p>Manage products, stock levels and customer delivery estimates.</p>':''}</div>${page==='Inventory'?btn('◇　Adjust stock','stock')+btn('＋　Add product','edit','primary'):''}</div><div id="content"></div></section><dialog></dialog></div>`
+ const c=$('#content')
+ if(page==='Inventory'){
+ c.innerHTML=`<div class="metrics">${card('Products',rows.length,'Full catalogue','clear','▱')+card('Available units',sum(rows,'available'),'Includes eligible incoming stock','clear','◇')+card('Reserved units',sum(rows,'reserved'),'Allocated to orders','nav:2','▤')+card('Low / out of stock',low.length,'Review stock levels','low','⚠')}</div>${low.length?'<div class="notice">⚠　'+low.length+' products need stock review.'+btn('Review stock　›','low')+'</div>':''}<div class="box"><div class="heading"><div><h3>Product inventory</h3><p>Edit any item, or select several to apply shared delivery terms.</p></div>${btn('Bulk edit','bulk')}</div><div class="tabs">${tabs.map((l,i)=>btn(l+'　'+(i?rows.filter(p=>status(p)===l).length:rows.length),'tab:'+i,l===filter?'active':'')).join('')}</div><div class="tools"><input type="search" placeholder="Search product name or SKU" value="${E(query)}"><select aria-label="Category">${options([['','All categories'],...cats],category)}</select>${btn('Clear filters','clear')}</div><div id="results"></div></div>`
+ table()
+ }else if(page==='Overview')c.innerHTML='<div class="metrics">'+card('Paid revenue',money(sum(paid,'total')),'Gross · before refunds','queue:All','$')+['Pending','Dispatch','Overdue'].map(k=>card({Pending:'Pending payment',Dispatch:'Awaiting dispatch',Overdue:'Overdue deliveries'}[k],groups[k].length,'Review orders →','queue:'+k,'▤')).join('')+'</div><div class="notice">'+low.length+' low / out of stock'+btn('Review stock','low')+'</div><div class="box pad">'+salesSummary()+'</div>'
+ else if(page==='Categories')c.innerHTML=cats.map(([k,l])=>btn(l+'　'+rows.filter(p=>p.cat===k).length,'cat:'+k)).join(' ')
+ else if(page==='Settings')c.innerHTML=settings()
+ else if(page==='Activity log')c.innerHTML='<div class="box pad">Latest 500 changes'+activity.map(a=>{const {before:b,after:p,id}=a.details;return `<p>${new Date(a.at).toLocaleString()} · <b>${E(a.action)}</b> · ${E(p?.name||id)} ${p?['physical','reserved','incoming','available','price','eta','visible','name','category_key'].filter(k=>b?.[k]!==p[k]).map(k=>E(k+' '+(b?.[k]??'—')+' → '+p[k])).join(' · '):''} · ${E(a.actor)}</p>`}).join('')+'</div>'
+ else c.innerHTML='<div class="box pad">'+Object.keys(groups).map(k=>btn(k+' '+groups[k].length,'queue:'+k,k===queue?'primary':'')).join(' ')+groups[queue].map(o=>`<article><h3>#${o.id.slice(0,8)} · ${E(o.buyer_email||o.buyer)} · ${money(o.total)}</h3><p>Payment · ${o.payment}　 Fulfilment · ${E(o.fulfilment)}　 ${E(o.method)} · ${E(o.destination)}</p>${o.items.map(i=>E(i.name)+' × '+i.qty+' · '+money(i.price)+' · '+E(i.eta)+(i.due?' · Due '+new Date(i.due).toLocaleDateString('en-SG',{timeZone:'Asia/Singapore'}):'')).join('<br>')}<p>${o.history.map(h=>E(h.stage)).join(' → ')}</p>${o.payment==='Paid'&&remaining(o).length&&o.fulfilment!=='Delivered'?actions(o):''}${o.parcels.map(p=>`<p><b>${E(p.courier)} · ${E(p.tracking)} · ${E(p.status)}</b> · ${o.items.filter(i=>p.units[i.id]).map(i=>E(i.name)+' × '+p.units[i.id]).join(', ')}</p>${p.timeline.map(e=>'<small>'+E([e.next,e.at,e.actor,e.evidence].join(' · '))+'</small>').join('')}${actions(o,p)}`).join('')}</article>`).join('')+'</div>'
+ }
+ function actions(o,p){return (steps[p?.status||o.fulfilment]||[]).filter(x=>x!=='Cancelled'||!o.parcels.length).map(x=>btn(x==='Delivered'?'Mark as Delivered':x,'order:'+o.id+':'+x+':'+(p?.id||''))).join(' ')}
+ function modal(title,body,save,submit,side=false){
+ const d=$('dialog')
+ d.className=side?'side':''
+ d.innerHTML=`<form><div class="bar"><h2>${title}</h2>${btn('×','close','link')}</div><div class="fields">${body}<p role="alert"></p></div><div class="end">${btn('Cancel','close')}<button class="primary">${save}</button></div></form>`
+ d.onsubmit=async e=>{
+ e.preventDefault();e.stopPropagation()
+ const f=e.target,button=e.submitter
+ button.disabled=true
+ try{const payload=await submit(Object.fromEntries(new FormData(f)))
+ if(payload){await api('workspace',payload);d.close();await render()}}
+ catch(err){d.querySelector('[role=alert]').textContent=err.message}
+ finally{button.disabled=false}
+ }
+ if(!d.open)d.showModal()
+ }
+ const input=(l,k,v='',type='text',extra='')=>`<label>${l}<input name="${k}" type="${type}" value="${E(String(v??''))}" ${extra}></label>`
+ const select=(l,k,a,v)=>`<label>${l}<select name="${k}">${options(a,v)}</select></label>`
+ const refs=a=>a.map(p=>({id:p.id,rev:p.revision}))
+ function editor(p,bulk){
+ const a=bulk?(chosen.size?[...chosen]:list()):p?[p]:[]
+ if(bulk&&!a.length)return
+ const x=p||{},groups=[
+ ['Delivery estimate',input('Minimum days','min_days',x.min_days,'number','min="0" max="365" required')+input('Maximum days','max_days',x.max_days,'number','min="0" max="365" required')+select('Count by','business',[['false','Calendar days'],['true','Business days']],String(x.business)),['min_days','max_days','business']],
+ ['Category',select('Category','category_key',cats,x.cat),['category_key']],
+ ['Selling price',input('Selling price (SGD)','price',x.price?x.price/100:'','number','min=".01" step=".01" '+(bulk?'required':'')),['price']],
+ ['Fulfilment',select('Fulfilment type','preorder',[['true','Overseas pre-order'],['false','Ready stock']],String(x.preorder)),['preorder']],
+ ['Visibility',select('Store visibility','visible',[['true','Visible'],['false','Hidden']],String(x.visible)),['visible']]]
+ const affected='<h4>Products affected</h4>'+a.map(r=>'<p>'+E(r.name)+' · '+E(r.sku)+'</p>').join('')
+ const content=bulk?'<div class="note">'+a.length+' products selected. Only checked fields will change. Existing orders keep their promises.</div>':`<div class="note">${photo(x)}<label>Product photo<input type="file" accept="image/jpeg,image/png,image/webp"></label></div>${input('Product name','name',x.name,'text','required')}<div class="pair">${input('SKU','sku',x.sku||'Assigned on save','text','readonly')+input('Size','size',x.size)+input('Variant','variant',x.variant)+input('Low-stock alert at','threshold',x.threshold??5,'number','min="0" required')}</div><label>Product details<textarea name="description">${E(x.description||'')}</textarea></label><div class="note">${x.physical||0} on hand · ${x.reserved||0} reserved · ${x.available||0} available<br>Adjust stock separately to preserve history.</div>`
+ let upload
+ modal(bulk?'Bulk edit products':p?'Edit product':'Add product',content+groups.map(([l,h],i)=>(bulk?`<label><input type="checkbox" data-enable="${i}"> Update ${l}</label>`:'')+`<fieldset class="pair" ${bulk?'disabled':''}>${h}</fieldset>`).join('')+(bulk?affected:''),bulk?'Review changes':'Save product',async f=>{
+ const patch={}
+ for(const [,,keys] of groups)for(const k of keys)if(f[k]!=null&&f[k]!=='')patch[k]=k==='category_key'?f[k]:k==='price'?Math.round(f[k]*100):['business','visible','preorder'].includes(k)?f[k]==='true':Number(f[k])
+ if(patch.min_days>patch.max_days)throw Error('Maximum must be at least the minimum.')
+ const payload={kind:p||bulk?'Edit':'Add',patch,rows:refs(a)}
+ if(bulk){
+ if(!Object.keys(patch).length)throw Error('Choose at least one field.')
+ modal('Review changes',Object.entries(patch).map(([k,v])=>'<p>'+k.replaceAll('_',' ')+' → <b>'+E(String(k==='price'?money(v):names[v]||v))+'</b></p>').join('')+affected,'Confirm changes',()=>payload)
+ return
+ }
+ Object.assign(patch,{name:f.name,size:f.size,variant:f.variant,description:f.description,threshold:+f.threshold})
+ if(upload)patch.upload=await upload
+ if(p&&p.cat===patch.category_key)delete patch.category_key; if(p)for(const k of Object.keys(patch))if(p[k]===patch[k])delete patch[k]
+ if(!Object.keys(patch).length)throw Error('No changes to save.')
+ return payload
+ },!bulk)
+ const file=$('dialog input[type=file]')
+ if(file)file.onchange=()=>{
+ if(!file.files.length){upload=null;return}
+ upload=(async()=>{
+ const img=await createImageBitmap(file.files[0]),canvas=document.createElement('canvas'),s=Math.min(1,1000/Math.max(img.width,img.height))
+ canvas.width=img.width*s;canvas.height=img.height*s;canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height)
+ const url=canvas.toDataURL('image/webp',.8)
+ if(!$('dialog img'))$('dialog .note').prepend(document.createElement('img'))
+ $('dialog img').src=url
+ if(url.length>210000)throw Error('Please choose a smaller photo.')
+ return url.split(',')[1]
+ })()
+ upload.catch(()=>{$('dialog [role=alert]').textContent='Choose a smaller, valid image.'})
+ }
+ }
+ root.oninput=e=>{if(e.target.type==='search'){query=e.target.value;chosen.clear();table()}}
+ root.onchange=e=>{
+ const t=e.target
+ if(t.closest('.tools')){category=t.value;chosen.clear();table()}
+ if(t.hasAttribute('data-enable'))t.parentElement.nextElementSibling.disabled=!t.checked
+ if(t.hasAttribute('data-all')||t.dataset.pick){
+ for(const p of list())if(!t.dataset.pick||p.id===t.dataset.pick)t.checked?chosen.add(p):chosen.delete(p)
+ table()
+ }
+ }
+ root.onclick=e=>{
+ const b=e.target.closest('[data-do]');if(!b)return
+ e.stopPropagation()
+ const [cmd,id,next,parcel]=b.dataset.do.split(':'),p=rows.find(x=>x.id===id)
+ if(cmd==='close')return $('dialog').close()
+ if(cmd==='edit'||cmd==='bulk')return editor(p,cmd==='bulk')
+ if(cmd==='stock')return modal('Adjust stock',select('Product','id',rows.map(r=>[r.id,r.name+' · '+r.sku]),id)+select('Movement','mode',[['Increase','Add on hand'],['Decrease','Deduct on hand'],['Incoming','Add incoming'],['Receive','Receive against incoming']])+input('Units','qty',1,'number','required min="1"')+input('Reason / reference','note','','text','required'),'Record movement',f=>({...f,kind:'Stock',qty:+f.qty,rev:rows.find(x=>x.id===f.id).revision}))
+ if(cmd==='order'){
+ const o=orders.find(x=>x.id===id)
+ return modal(next+' · #'+id.slice(0,8),next==='Shipped'?input('Courier / pickup','courier',o.method==='Pickup'?'Pickup':'')+input('Tracking number','tracking')+remaining(o).map(i=>input(E(i.name),i.id,i.qty,'number','min="0" max="'+i.qty+'" required')).join(''):next==='Delivered'?input('Delivery evidence or proof reference','evidence','','text','required'):'Confirm '+next+'? '+(next==='Returned'?'All units in this parcel will be restocked.':'')+(['Cancelled','Returned'].includes(next)?' Review refunds separately in Stripe.':''),'Confirm',f=>({kind:'Order',id,next,parcel,previous:o.parcels,from:o.fulfilment,courier:f.courier,tracking:f.tracking,evidence:f.evidence,units:Object.fromEntries(remaining(o).map(i=>[i.id,+f[i.id]]))}))
+ }
+ chosen.clear();if(cmd!=='tab'){query='';category=''}filter=tabs[0];queue='All'
+ if(cmd==='nav')page=pages[id]
+ if(cmd==='queue'){page=pages[2];queue=id}
+ if(cmd==='cat'){page='Inventory';category=id}
+ if(cmd==='tab')filter=tabs[id]
+ if(cmd==='low'){page='Inventory';filter='Review'}
+ draw()
+ }
+ draw()
+}
