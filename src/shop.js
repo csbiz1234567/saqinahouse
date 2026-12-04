@@ -295,7 +295,7 @@ async function sandboxDashboard(){
  }catch(error){
    if(location.hash!==route)return;
    main.innerHTML=`<form id="sandbox-login" class="panel">
-     <h1>Delivery sandbox</h1><p>Saqina House · Stripe test orders</p>
+     <h1>Owner sandbox</h1><p>Saqina House · Stripe test orders</p>
      <label>Email<input type="email" name="email" autocomplete="username" required></label>
      <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
      <button>Sign in</button><p role="alert"></p><a href="#beauty">Return to shop</a></form>`;

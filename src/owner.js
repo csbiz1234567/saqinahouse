@@ -1,15 +1,16 @@
+import {tracker} from './tracker.js'
 import {productCategories,categoryOf} from './product-categories.js'
 import {menuCatalog} from './menu-catalog.js'
 import {steps,remaining} from './fulfilment.js'
 let page='Inventory',filter='All products',category='',query='',queue='All'
-const pages=['Overview','Inventory','Orders & delivery','Categories','Activity log','Settings']
+const pages=['Overview','Inventory','Orders & delivery','Categories','Activity log','Settings','Sales tracker']
 const cats=productCategories.slice(1),names=Object.fromEntries(cats)
 const sum=(a,k)=>a.reduce((n,p)=>n+p[k],0)
 const status=p=>p.preorder?'Pre-order':!p.available?'Out of stock':p.available<=p.threshold?'Low stock':'In stock'
 const tabs=['All products','In stock','Low stock','Out of stock','Pre-order']
 const btn=(label,key='',cls='')=>`<button type="button" class="${cls}" data-do="${key}">${label}</button>`
-export function workspace(root,{products,activity,orders,ownerTestOrders=[],testOnly=false,api,render,esc:E,money,salesSummary,settings}){
- if(testOnly){page='Orders & delivery';queue='Stripe test'}
+export function workspace(root,{peekaaSales,products,activity,orders,ownerTestOrders=[],testOnly=false,api,render,esc:E,money,salesSummary,settings}){
+ if(testOnly){page='Overview';queue='Stripe test'}else if(queue==='Stripe test'){queue='All'}
  const rows=products.map(p=>{
  const seed=menuCatalog.find(x=>x.id===p.catalog_key)
  return {...p,sku:p.catalog_key||p.id,size:p.size??seed?.size??'',cat:categoryOf({...seed,...p})}
@@ -76,10 +77,11 @@ function table(){
  $('#results').innerHTML=`<div class="scroll"><table><thead><tr><th><input aria-label="Select all filtered products" type="checkbox" data-all ${a.length&&a.every(p=>chosen.has(p))?'checked':''}></th>${['Product / SKU','Price','On hand','Reserved','Available','Incoming','Delivery ETA','Status',''].map(l=>'<th>'+l+'</th>').join('')}</tr></thead><tbody>${a.map(p=>`<tr><td><input type="checkbox" aria-label="Select ${E(p.name)}" data-pick="${p.id}" ${chosen.has(p)?'checked':''}></td><td><div class="identity">${photo(p)}<div><strong>${cell(p,'name',E(p.name))}</strong><small>${E(p.sku)} · ${cell(p,'cat',E(names[p.cat]))}${p.visible?'':' · Hidden'}</small></div></div></td><td>${cell(p,'price',moneyOf(p))}</td><td>${cell(p,'physical',p.physical)}</td><td>${p.reserved}</td><td><strong>${p.available}</strong></td><td>${cell(p,'incoming',p.incoming)}</td><td>${cell(p,'eta',E(p.eta))}</td><td><span class="pill s${tabs.indexOf(status(p))}">${cell(p,'preorder',status(p))}</span></td><td>${btn('Edit','edit:'+p.id,'link')}${btn('＋','stock:'+p.id,'link')}</td></tr>`).join('')}</tbody></table></div><p class="pad">${a.length} of ${rows.length} products · ${chosen.size} selected</p>`
  $('[data-do="bulk"]').textContent=chosen.size?'Bulk edit ('+chosen.size+')':'Edit filtered ('+a.length+')'
  }
+ const reportFilters={}
  function draw(){
- root.innerHTML=`<div id="ow"><aside><h2>Saqina House</h2><small>OWNER WORKSPACE</small><h4>MANAGE STORE</h4>${pages.map((l,i)=>btn('<span>'+['⊞','◇','▤','▱','◷','⚙'][i]+'</span>'+l,'nav:'+i,page===l?'active':'')).join('')}<div class="base">Saqina House · Beauty<small>Singapore · SGD</small><a href="#beauty">View shop ↗</a></div></aside><section><div class="bar">Owner dashboard / ${page}<strong>SH</strong></div><div class="heading"><div><h1>${page}</h1>${page==='Inventory'?'<p>Manage products, stock levels and customer delivery estimates.</p>':''}</div>${page==='Inventory'?btn('◇　Adjust stock','stock')+btn('＋　Add product','edit','primary'):''}</div><div id="content"></div></section><dialog></dialog></div>`
+ root.innerHTML=`<div id="ow"><aside><h2>Saqina House</h2><small>OWNER WORKSPACE</small><h4>MANAGE STORE</h4>${pages.map((l,i)=>btn('<span>'+['⊞','◇','▤','▱','◷','⚙','↗'][i]+'</span>'+l,'nav:'+i,page===l?'active':'')).join('')}<div class="base">Saqina House · Beauty<small>Singapore · SGD</small><a href="#beauty">View shop ↗</a></div></aside><section><div class="bar">Owner dashboard / ${page}<strong>SH</strong></div><div class="heading"><div><h1>${page}</h1>${page==='Inventory'?'<p>Manage products, stock levels and customer delivery estimates.</p>':''}</div>${page==='Inventory'?btn('◇　Adjust stock','stock')+btn('＋　Add product','edit','primary'):''}</div><div id="content"></div></section><dialog></dialog></div>`
  if(testOnly){
-   $('aside').innerHTML='<h2>Saqina House</h2><small>DELIVERY SANDBOX</small><p>Test orders only</p><a href="#beauty">View shop ↗</a>'
+   $('aside').innerHTML='<h2>Saqina House</h2><small>OWNER SANDBOX</small>'+[0,6,2].map(i=>btn(pages[i],'nav:'+i,page===pages[i]?'active':'')).join('')+'<a href="#beauty">View shop ↗</a>'
    $('.bar').innerHTML='Stripe sandbox · Test orders <button type="button" id="sandbox-exit">Sign out</button>'
    $('#sandbox-exit').onclick=async()=>{await api('logout');await render()}
  }
@@ -87,11 +89,15 @@ function table(){
  if(page==='Inventory'){
  c.innerHTML=`<div class="metrics">${card('Products',rows.length,'Full catalogue','clear','▱')+card('Available units',sum(rows,'available'),'Includes eligible incoming stock','clear','◇')+card('Reserved units',sum(rows,'reserved'),'Allocated to orders','nav:2','▤')+card('Low / out of stock',low.length,'Review stock levels','low','⚠')}</div>${low.length?'<div class="notice">⚠　'+low.length+' products need stock review.'+btn('Review stock　›','low')+'</div>':''}<div class="box"><div class="heading"><div><h3>Product inventory</h3><p>Click a value to edit. Reserved and available units update automatically.</p></div>${btn('Bulk edit','bulk')}</div><div class="tabs">${tabs.map((l,i)=>btn(l+'　'+(i?rows.filter(p=>status(p)===l).length:rows.length),'tab:'+i,l===filter?'active':'')).join('')}</div><div class="tools"><input type="search" placeholder="Search product name or SKU" value="${E(query)}"><select aria-label="Category">${options([['','All categories'],...cats],category)}</select>${btn('Clear filters','clear')}</div><div id="results"></div></div>`
  table()
- }else if(page==='Overview')c.innerHTML='<div class="metrics">'+card('Paid revenue',money(sum(paid,'total')),'Gross · before refunds','queue:All','$')+['Pending','Dispatch','Overdue'].map(k=>card({Pending:'Pending payment',Dispatch:'Awaiting dispatch',Overdue:'Overdue deliveries'}[k],groups[k].length,'Review orders →','queue:'+k,'▤')).join('')+'</div><div class="notice">'+low.length+' low / out of stock'+btn('Review stock','low')+'</div><div class="box pad">'+salesSummary()+'</div>'
+ }else if(page==='Overview'||page==='Sales tracker'){
+  c.innerHTML='<div id="reports"></div>'
+  tracker($('#reports'),testOnly?tests:orders,E,money,page==='Sales tracker',testOnly,reportFilters,peekaaSales)
+  if(page==='Overview')c.insertAdjacentHTML('beforeend',testOnly?'<div class="notice">Test orders only'+btn('Manage deliveries','queue:Stripe test')+'</div>':'<div class="metrics">'+['Pending','Dispatch','Overdue'].map(k=>card({Pending:'Pending payment',Dispatch:'Awaiting dispatch',Overdue:'Overdue deliveries'}[k],groups[k].length,'Review orders →','queue:'+k,'▤')).join('')+card('Low / out of stock',low.length,'Review stock','low','◇')+'</div><div class="box pad">'+salesSummary()+'</div>')
+ }
  else if(page==='Categories')c.innerHTML=cats.map(([k,l])=>btn(l+'　'+rows.filter(p=>p.cat===k).length,'cat:'+k)).join(' ')
  else if(page==='Settings')c.innerHTML=settings()
  else if(page==='Activity log')c.innerHTML='<div class="box pad">Latest 500 changes'+activity.map(a=>{const {before:b,after:p,id}=a.details;return `<p>${new Date(a.at).toLocaleString()} · <b>${E(a.action)}</b> · ${E(p?.name||id)} ${p?['physical','reserved','incoming','available','price','eta','visible','name','category_key'].filter(k=>b?.[k]!==p[k]).map(k=>E(k+' '+(b?.[k]??'—')+' → '+p[k])).join(' · '):''} · ${E(a.actor)}</p>`}).join('')+'</div>'
- else c.innerHTML='<div class="box pad">'+Object.keys(groups).map(k=>btn(k+' '+groups[k].length,'queue:'+k,k===queue?'primary':'')).join(' ')+groups[queue].map(o=>`<article><h3>#${o.id.slice(0,8)} · ${E(o.buyer_email||o.buyer)} · ${money(o.total)}</h3><p>Payment · ${o.payment}　 Fulfilment · ${o.sandbox&&o.fulfilment==='Delivered'?'Completed':E(o.fulfilment)}　 ${E(o.method)} · ${E(o.destination)}</p>${o.items.map(i=>E(i.name)+' × '+i.qty+' · '+money(i.price)+' · '+E(i.eta)+(i.due?' · Due '+new Date(i.due).toLocaleDateString('en-SG',{timeZone:'Asia/Singapore'}):'')).join('<br>')}<p>${o.history.map(h=>E(h.stage)).join(' → ')}</p>${o.payment==='Paid'&&remaining(o).length&&o.fulfilment!=='Delivered'?actions(o):''}${o.parcels.map(p=>`<p><b>${E(p.courier)} · ${E(p.tracking)} · ${E(p.status)}</b> · ${o.items.filter(i=>p.units[i.id]).map(i=>E(i.name)+' × '+p.units[i.id]).join(', ')}</p>${p.timeline.map(e=>'<small>'+E([e.next,e.at,e.actor,e.evidence].join(' · '))+'</small>').join('')}${actions(o,p)}`).join('')}</article>`).join('')+'</div>'
+ else c.innerHTML='<div class="box pad">'+Object.keys(groups).map(k=>btn(k+' '+groups[k].length,'queue:'+k,k===queue?'primary':'')).join(' ')+groups[queue].map(o=>`<article data-order-id="${E(o.id)}"><h3>#${o.id.slice(0,8)} · ${E(o.buyer_email||o.buyer)} · ${money(o.total)}</h3><p>Payment · ${o.payment}　 Fulfilment · ${o.sandbox&&o.fulfilment==='Delivered'?'Completed':E(o.fulfilment)}　 ${E(o.method)} · ${E(o.destination)}</p>${o.items.map(i=>E(i.name)+' × '+i.qty+' · '+money(i.price)+' · '+E(i.eta)+(i.due?' · Due '+new Date(i.due).toLocaleDateString('en-SG',{timeZone:'Asia/Singapore'}):'')).join('<br>')}<p>${o.history.map(h=>E(h.stage)).join(' → ')}</p>${o.payment==='Paid'&&remaining(o).length&&o.fulfilment!=='Delivered'?actions(o):''}${o.parcels.map(p=>`<p><b>${E(p.courier)} · ${E(p.tracking)} · ${E(p.status)}</b> · ${o.items.filter(i=>p.units[i.id]).map(i=>E(i.name)+' × '+p.units[i.id]).join(', ')}</p>${p.timeline.map(e=>'<small>'+E([e.next,e.at,e.actor,e.evidence].join(' · '))+'</small>').join('')}${actions(o,p)}`).join('')}</article>`).join('')+'</div>'
  }
  function actions(o,p){return (steps[p?.status||o.fulfilment]||[]).filter(x=>x!=='Cancelled'||!o.parcels.length).map(x=>btn(x==='Delivered'?'Mark as Delivered':x,'order:'+o.id+':'+x+':'+(p?.id||''))).join(' ')}
  function modal(title,body,save,submit,side=false){
@@ -156,7 +162,7 @@ function table(){
  upload.catch(()=>{$('dialog [role=alert]').textContent='Choose a smaller, valid image.'})
  }
  }
- root.oninput=e=>{if(e.target.type==='search'){query=e.target.value;chosen.clear();table()}}
+ root.oninput=e=>{if(page==='Inventory'&&e.target.type==='search'){query=e.target.value;chosen.clear();table()}}
  root.onchange=e=>{
  const t=e.target
  if(t.closest('.tools')){category=t.value;chosen.clear();table()}
@@ -178,7 +184,8 @@ function table(){
  const o=groups[queue].find(x=>x.id===id)
  return modal(next+' · #'+id.slice(0,8),next==='Shipped'?input('Courier / pickup','courier',o.method==='Pickup'?'Pickup':'')+input('Tracking number','tracking')+remaining(o).map(i=>input(E(i.name),i.id,i.qty,'number','min="0" max="'+i.qty+'" required')).join(''):next==='Delivered'?input('Delivery evidence or proof reference','evidence','','text','required'):'Confirm '+next+'? '+(next==='Returned'?'All units in this parcel will be restocked.':'')+(['Cancelled','Returned'].includes(next)?' Review refunds separately in Stripe.':''),'Confirm',f=>({kind:'Order',sandbox:!!o.sandbox,id,next,parcel,previous:o.parcels,from:o.fulfilment,courier:f.courier,tracking:f.tracking,evidence:f.evidence,units:Object.fromEntries(remaining(o).map(i=>[i.id,+f[i.id]]))}))
  }
- chosen.clear();if(cmd!=='tab'){query='';category=''}filter=tabs[0];queue='All'
+ chosen.clear();if(cmd!=='tab'){query='';category=''}filter=tabs[0];queue=testOnly?'Stripe test':'All'
+ if(cmd==='sale'){page=pages[2];draw();const entry=[...root.querySelectorAll('article')].find(a=>a.dataset.orderId===id);entry?.scrollIntoView({block:'center'});if(entry)entry.style.outline='2px solid #a26152';return}
  if(cmd==='nav')page=pages[id]
  if(cmd==='queue'){page=pages[2];queue=id}
  if(cmd==='cat'){page='Inventory';category=id}

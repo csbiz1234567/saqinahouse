@@ -122,3 +122,10 @@ body.owner-view{background:#faf6f1;margin:0}
 #sandbox-login :is(input,button){display:block;width:100%;margin:6px 0 16px;padding:12px}
 #sandbox-login button{background:#824f42;color:white}
 #ow #sandbox-exit{margin-left:auto}
+#ow .filters{display:flex;gap:12px;flex-wrap:wrap;align-items:end}
+#ow .filters label{display:grid;gap:6px;min-width:0;flex:1 1 145px}
+#ow .filters :is(input,select){width:100%;min-width:0}
+#ow .results{margin:16px 0;min-width:0}
+#ow .ledger{overflow:auto}
+#ow .ledger table{min-width:740px;width:100%}
+#ow .ledger td{white-space:normal;overflow-wrap:anywhere}
