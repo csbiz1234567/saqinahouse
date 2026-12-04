@@ -9,6 +9,10 @@ export function tracker(el,orders,E,money,detail,test,state,peekaaSales){
  <label>Payment<select id="payment"><option value="">All payments</option>${[...new Set(dates.map(o=>o.payment))].map(v=>'<option>'+E(v)+'</option>').join('')}</select></label>
  <label>Search<input type="search" placeholder="Order, customer or product"></label>
  <button type="button" id="reset-sales">Clear filters</button></div><p aria-live="polite"></p></div><div class="results"></div>`
+ if(!detail){
+  const week=dates.filter(o=>o.payment==='Paid'&&o.date>=day(Date.now()-6*86400000)&&o.date<=today)
+  el.insertAdjacentHTML('afterbegin','<div class="box pad brief"><div><h3>Past 7 days</h3><strong>'+money(week.reduce((n,o)=>n+Number(o.total),0))+'</strong> · '+week.length+' paid orders · '+(test?'Stripe test':peekaaSales?'Website + Peekaa':'Website only')+'</div>'+(test?'':'<a target="_blank" rel="noopener" href="https://www.peekaa.asia/business#/dashboard">Open Peekaa dashboard ↗</a>')+'</div><h2>Performance</h2>')
+ }
  const $=s=>el.querySelector(s),from=$('#from'),to=$('#through'),period=$('#period'),payment=$('#payment'),search=$('[type=search]')
  const source=$('#source')
  if(test)source.parentElement.remove()
@@ -28,6 +32,7 @@ export function tracker(el,orders,E,money,detail,test,state,peekaaSales){
   target.innerHTML='<div class="metrics">'+metrics.map(([label,n])=>'<div class="metric"><span>'+label+'</span><b>'+n+'</b></div>').join('')+'</div><p>Paid totals include discounts and delivery charges where applicable, before refunds. Units include returns.</p>'+
    (!detail?'<div class="box pad"><h3>Top products by paid units</h3>'+([...products].sort((a,b)=>b[1]-a[1]).slice(0,5).map(([name,n])=>'<p>'+E(name)+' · '+n+'</p>').join('')||'<p>No paid orders in this selection.</p>')+'<button data-do="nav:6">Sales tracker →</button></div>':
    '<div class="box ledger"><table><thead><tr><th>Order / date</th><th>Source / customer</th><th>Items</th><th>Payment</th><th>Fulfilment</th><th>Order total</th></tr></thead><tbody>'+list.map(o=>`<tr><td>${o.source?'#'+E(o.id.slice(0,8)):'<button data-do="sale:'+E(o.id)+'">#'+E(o.id.slice(0,8))+'</button>'}<br>${o.date}</td><td>${o.source?"Peekaa":"Website · "+E(o.customer)}</td><td>${o.items.map(i=>E(i.name)+' × '+Number(i.qty)).join('<br>')}</td><td>${E(o.payment)}</td><td>${E(test&&o.fulfilment==='Delivered'?'Completed':o.fulfilment)}</td><td>${money(o.total)}</td></tr>`).join('')+'</tbody></table>'+(!list.length?'<p class="pad">No matching orders.</p>':'')+'</div>')
+  if(!detail&&paid.length)target.insertAdjacentHTML('beforeend',trends(paid,money))
  }
  period.onchange=()=>{
   if(period.value==='Custom')return
@@ -39,4 +44,19 @@ export function tracker(el,orders,E,money,detail,test,state,peekaaSales){
  source.onchange=payment.onchange=search.oninput=update
  $('#reset-sales').onclick=()=>{source.selectedIndex=period.selectedIndex=payment.selectedIndex=0;search.value='';period.onchange()}
  update()
+}
+
+function trends(paid,money){
+ const days=Array(7).fill(0),buckets=new Map()
+ const byMonth=paid.length&&Date.parse(paid[0].date)-Date.parse(paid.at(-1).date)>86400000*31
+ for(const o of paid){
+  days[new Date(o.date).getUTCDay()]++
+  const date=o.date.slice(0,byMonth?7:10)
+  buckets.set(date,(buckets.get(date)||0)+Number(o.total))
+ }
+ const chart=(title,data,format)=>{
+  const max=Math.max(1,...data.map(x=>x[1]))
+  return '<section class="box pad"><h3>'+title+'</h3>'+data.map(([label,value])=>'<div class="trend"><span>'+label+'</span><meter min="0" max="'+max+'" value="'+value+'"></meter><b>'+format(value)+'</b></div>').join('')+'</section>'
+ }
+ return '<h2>Understand your business</h2><div class="trends">'+chart('Busiest days · paid orders',['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map((d,i)=>[d,days[(i+1)%7]]),String)+chart('Revenue over time · '+(byMonth?'monthly':'daily'),[...buckets].reverse(),money)+'</div>'
 }
