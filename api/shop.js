@@ -1,4 +1,3 @@
-import {peekaaReport} from '../server/peekaa-report.js';
 import {sandboxOwner,testOrders as readTestOrders} from '../server/sandbox-owner.js';
 import {manage} from '../server/workspace.js';
 import {due} from '../src/fulfilment.js';
@@ -62,7 +61,7 @@ export default async function handler(req,res){
      if(await payment(order,paid,exportSale?e:null))await notify(order,paid?stages[0]:'Payment expired');
      if(exportSale)await syncEvent(sql,'sale:'+order);
    }
-   if(e.livemode===true && ['refund.created','refund.updated'].includes(e.type) && s.status==='succeeded' && s.payment_intent){
+   if(e.livemode===true && s.livemode===true && ['refund.created','refund.updated'].includes(e.type) && s.status==='succeeded' && s.payment_intent){
      const intent=await stripe.paymentIntents.retrieve(s.payment_intent);
      if(intent.metadata?.shop==='saqina' && intent.currency==='sgd' && intent.livemode===true){
        const order=intent.metadata.order,key='refund:'+s.id;
@@ -88,7 +87,7 @@ export default async function handler(req,res){
  if(!auth.ok)fail('Please sign in.',401);
  const user=await auth.json();
  const admin=Boolean(user.email_confirmed_at) && (user.id===owner || (await sql`select 1 from saqina.managers where user_id=${user.id}`).length>0);
- if(action==='workspace'&&req.method==='GET'&&admin)return res.json({peekaaSales:await peekaaReport(),products:await sql`select * from saqina.products order by name`,activity:await sql`select * from saqina.activity order by id desc limit 500`});
+ if(action==='workspace'&&req.method==='GET'&&admin)return res.json({products:await sql`select * from saqina.products order by name`,activity:await sql`select * from saqina.activity order by id desc limit 500`});
  if(action==='orders'&&req.method==='GET'){
  const orders=await sql`select o.*,coalesce((select jsonb_agg(to_jsonb(e) order by e.id) from saqina.events e where e.order_id=o.id),'[]') as history from saqina.orders o where ${admin} or buyer=${user.id} order by created desc`;
  const testOrders=admin&&env.STRIPE_TEST_SECRET_KEY?await readTestOrders(sql):[];

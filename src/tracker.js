@@ -15,7 +15,7 @@ export function tracker(el,orders,E,money,detail,test,state,peekaaSales){
  }
  const $=s=>el.querySelector(s),from=$('#from'),to=$('#through'),period=$('#period'),payment=$('#payment'),search=$('[type=search]')
  const source=$('#source')
- if(test)source.parentElement.remove()
+ if(test||peekaaSales===undefined)source.parentElement.remove()
  else if(!peekaaSales){source.lastElementChild.disabled=true;el.insertAdjacentHTML('afterbegin','<div class="notice">Peekaa unavailable. Showing website sales only. Refresh to retry.</div>')}
  const controls=[period,from,to,payment,search,source]
  controls.forEach((field,i)=>{if(state[i]!=null)field.value=state[i]})

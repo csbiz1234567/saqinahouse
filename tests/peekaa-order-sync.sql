@@ -26,4 +26,15 @@ reset role;
 select 1/(case when count(*)=1 then 1 else 0 end) as verified_member_sale from public.sales s join public.customer_links l on l.business_id=s.business_id and l.client_id=s.client_id join public.customer_identities i on i.id=l.identity_id where i.auth_user_id=:'member' and s.id=:'sale';
 select 1/(case when count(*)=1 and min(amount_cents)=3200 then 1 else 0 end) as native_sale_verified from public.sales where id=:'sale';
 select 1/(case when count(*)=1 and sum(amount_minor)=800 then 1 else 0 end) as refund_verified from public.commerce_refund_allocations_v106 where sale_id=:'sale';
+-- Website buyers without a verified member link remain separate from loyalty accounts.
+select gen_random_uuid() as buyer,gen_random_uuid() as first_order,gen_random_uuid() as next_order \gset
+set local role authenticated;
+select public.sync_saqina_order(:'first_order',null,1200,:'paidtime',null,:'buyer','buyer@example.test') as first_sale \gset
+select public.sync_saqina_order(:'first_order',null,1200,:'paidtime',null,:'buyer','buyer@example.test') as retry_sale \gset
+select public.sync_saqina_order(:'next_order',null,1500,:'paidtime',null,:'buyer','buyer@example.test') as next_sale \gset
+reset role;
+select 1/(case when :'first_sale'=:'retry_sale' and count(*)=2 and count(distinct s.client_id)=1
+and bool_and(c.marketing_consent=false) then 1 else 0 end) as repeat_customer_verified
+from public.sales s join public.clients c on c.id=s.client_id and c.business_id=s.business_id
+where s.id in (:'first_sale',:'next_sale') and c.email='buyer@example.test';
 rollback;
