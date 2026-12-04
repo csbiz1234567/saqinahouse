@@ -1,3 +1,4 @@
+import {eligibleBenefits,voucherTotals,testOilPrice} from '../src/voucher-terms.js';
 import {syncTestWallet} from './test-wallet.js';
 import postgres from 'postgres';
 import Stripe from 'stripe';
@@ -38,13 +39,15 @@ export async function applyEvent(s){
 export async function checkout(member,body){
   const items=body?.items;
   if(items?.length!==1||items[0].id!=='sqn-test-oil'||!Number.isInteger(items[0].qty)||items[0].qty<1||items[0].qty>99)fail('Use the sandbox face oil for test checkout.');
-  const v=member.wallet?.benefits?.find(b=>b.id===body.voucherId&&b.available&&b.label==='20% off the whole bill'&&b.percent===20);
-  if(!member.wallet?.joined||!v||(v.expires&&Date.parse(v.expires)<=Date.now()))fail('The selected test voucher is unavailable.');
-  const qty=items[0].qty,subtotal=2000*qty,total=subtotal*0.8,period=v.expires||'ever';
+  const v=eligibleBenefits(member.wallet).find(item=>item.id===body.voucherId);
+  if(!v)fail('The selected test voucher is unavailable.');
+  const qty=items[0].qty,period=v.expires||'ever';
+  const {subtotal,total}=voucherTotals(qty,v);
+  if(body.expectedTotal!==undefined && body.expectedTotal!==total)fail('Your discount changed. Refresh your bag and review the total.',409);
   const {data:[price]}=await stripe.prices.list({lookup_keys:['saqina-test-oil'],active:true,limit:1});
-  if(!price||price.livemode!==false||price.currency!=='sgd'||price.unit_amount!==2000||price.type!=='one_time')fail('Test price unavailable.',503);
+  if(!price||price.livemode!==false||price.currency!=='sgd'||price.unit_amount!==testOilPrice||price.type!=='one_time')fail('Test price unavailable.',503);
   const [o]=await sql`insert into saqina.test_orders(id,member,voucher,period,label,percent,qty,subtotal,total)
-    values(${randomUUID()},${member.id},${v.id},${period},${v.label},20,${qty},${subtotal},${total})
+    values(${randomUUID()},${member.id},${v.id},${period},${v.label},${v.percent},${qty},${subtotal},${total})
     on conflict(member,voucher,period) where state in ('pending','paid') do update set member=excluded.member returning *`;
   if(o.state==='paid')fail('You have already used this test voucher.');
   if(o.session_id){
@@ -52,10 +55,11 @@ export async function checkout(member,body){
     if(s.status==='expired'){await applyEvent(s);return checkout(member,body);}
     if(s.status==='complete'){await applyEvent(s);return {url:origin+'/#test-order/'+o.id};}
     if(o.qty!==qty)fail('An open checkout already reserves this voucher. Restore the original quantity of '+o.qty+' or wait for it to expire.');
+    if(s.livemode!==false || s.amount_total!==total || s.currency!=='sgd')fail('Checkout total mismatch.',409);
     return {order:o.id,url:s.url};
   }
-  if(o.qty!==qty)fail('An existing checkout has a different quantity.');
-  const coupon=await stripe.coupons.create({percent_off:20,name:v.label,duration:'once',max_redemptions:1},{idempotencyKey:'voucher-'+o.id});
+  if(o.qty!==qty || o.total!==total)fail('An existing checkout has different terms.',409);
+  const coupon=await stripe.coupons.create({percent_off:v.percent,name:v.label,duration:'once',max_redemptions:1},{idempotencyKey:'voucher-'+o.id});
   const s=await stripe.checkout.sessions.create({mode:'payment',allowed_payment_method_types:['card','paynow'],line_items:[{price:price.id,quantity:qty}],discounts:[{coupon:coupon.id}],metadata:{shop:'saqina-hosted-test',order:o.id},success_url:origin+'/#test-order/'+o.id,cancel_url:origin+'/#bag'},{idempotencyKey:'checkout-'+o.id});
   if(s.livemode!==false||s.amount_total!==total)throw Error('Unexpected checkout total');
   await sql`update saqina.test_orders set session_id=${s.id} where id=${o.id}`;
