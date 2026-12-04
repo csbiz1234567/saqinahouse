@@ -1,3 +1,4 @@
+import {sandboxOwner,testOrders as readTestOrders} from '../server/sandbox-owner.js';
 import {manage} from '../server/workspace.js';
 import {due} from '../src/fulfilment.js';
 import {syncEvent} from '../server/peekaa-order-sync.js';
@@ -72,6 +73,7 @@ export default async function handler(req,res){
    return res.json({ok:true});
  }
  const b=raw.length?JSON.parse(raw):{};
+ if(action==='sandbox-owner')return await sandboxOwner(req,res,sql,b);
  if(action==='image'){
  const [pic]=await sql`select image from saqina.photos where id=${req.query.id}`;
  if(!pic)fail('Missing photo',404);
@@ -88,7 +90,7 @@ export default async function handler(req,res){
  if(action==='workspace'&&req.method==='GET'&&admin)return res.json({products:await sql`select * from saqina.products order by name`,activity:await sql`select * from saqina.activity order by id desc limit 500`});
  if(action==='orders'&&req.method==='GET'){
  const orders=await sql`select o.*,coalesce((select jsonb_agg(to_jsonb(e) order by e.id) from saqina.events e where e.order_id=o.id),'[]') as history from saqina.orders o where ${admin} or buyer=${user.id} order by created desc`;
- const testOrders=admin&&env.STRIPE_TEST_SECRET_KEY?await sql`select id,qty,label,total,state,created_at,parcels,fulfilment,timeline,peekaa_used_at,(select physical from saqina.test_stock) as physical,(select reserved from saqina.test_stock) as reserved from saqina.test_orders order by created_at desc`:[];
+ const testOrders=admin&&env.STRIPE_TEST_SECRET_KEY?await readTestOrders(sql):[];
  const syncQueue=admin?await sql`select event_key,order_id from saqina.peekaa_events where synced_at is null order by occurred_at limit 50`:[];
  if(!admin)for(const o of orders)for(const p of o.parcels){delete p.timeline}
  return res.json({admin,orders,testOrders,syncQueue});

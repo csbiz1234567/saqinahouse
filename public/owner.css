@@ -117,3 +117,8 @@ body.owner-view{background:#faf6f1;margin:0}
 #ow .box button.quick-cell:is(:hover,:focus-visible){background:#f8eee7;border-color:#c49789;color:#733d34}
 #ow [data-review]{font-weight:bold;overflow-wrap:anywhere}
 @media(hover:none){#ow .box button.quick-cell{text-decoration:underline dotted #ad8478;text-underline-offset:4px}}
+#main #sandbox-login{width:min(420px,92vw);margin:10vh auto;padding:28px;background:#fffcf8;border:1px solid #e8d7c8}
+#sandbox-login h1{font:34px Georgia,serif;margin:0}
+#sandbox-login :is(input,button){display:block;width:100%;margin:6px 0 16px;padding:12px}
+#sandbox-login button{background:#824f42;color:white}
+#ow #sandbox-exit{margin-left:auto}

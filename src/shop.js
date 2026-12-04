@@ -281,6 +281,40 @@ function memberAccount(){
  '<p>Use your Peekaa account to sign in or create an account. You’ll return to Saqina House when you finish.</p>'+button('Log in or sign up with Peekaa','peekaa-shop-login'))+'</section>';
 }
 function account(){if(sandbox)return '<h1>Peekaa account</h1>'+(currentMember?'<div class="card"><strong>'+esc(state.profiles?.[currentMember]||'Member')+'</strong><p id="wallet-balance"></p>'+button('Sign out','member-logout')+'</div>':button('Log In/Sign Up','handoff'))+btn(items().length?'Return to bag':'Shop beauty',items().length?'bag':'beauty');return '<h1>Account &amp; alerts</h1>'+(live&&!session?'<form class="panel" id="login">'+input('Email','email','','type="email" required')+input('Password','password','','type="password" required minlength="8"')+'<button>Sign in</button> <button name="signup">Create account</button> <button name="link" formnovalidate>Email sign-in link</button></form>':(live?button('Sign out','logout'):'<p>Sample orders and owner changes are saved on this browser.</p>'))+'<h2>Home screen</h2><p>On iPhone or iPad, open in Safari, tap Share, then Add to Home Screen. On Android, use Install app in the browser menu.</p>'+(live&&session&&cfg.vapid?button('Enable order alerts','alerts'):'<p>Order history is available under My orders. Device alerts require a connected shop and notification permission.</p>')}
+async function sandboxDashboard(){
+ const route='#sandbox-owner';
+ const request=async(action,payload)=>api('sandbox-owner',action==='logout'?{kind:'Logout'}:payload);
+ document.body.classList.add('owner-view');
+ main.onclick=main.oninput=main.onchange=null;
+ main.textContent='Loading test orders…';
+ try{
+   const data=await request();
+   if(location.hash!==route)return;
+   workspace(main,{testOnly:true,products:[],activity:[],orders:[],ownerTestOrders:data.orders,
+     api:request,render,esc,money});
+ }catch(error){
+   if(location.hash!==route)return;
+   main.innerHTML=`<form id="sandbox-login" class="panel">
+     <h1>Delivery sandbox</h1><p>Saqina House · Stripe test orders</p>
+     <label>Email<input type="email" name="email" autocomplete="username" required></label>
+     <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
+     <button>Sign in</button><p role="alert"></p><a href="#beauty">Return to shop</a></form>`;
+   const form=$('#sandbox-login');
+   const alert=form.querySelector('[role=alert]');
+   alert.textContent=error.message;
+   form.onsubmit=async e=>{
+     e.preventDefault();
+     e.stopPropagation();
+     const button=form.querySelector('button');
+     button.disabled=true;
+     try{
+       await request('login',{...Object.fromEntries(new FormData(form)),kind:'Login'});
+       if(location.hash===route)await render();
+     }catch(err){alert.textContent=err.message}
+     finally{button.disabled=false}
+   };
+ }
+}
 async function render({memberVerified=false}={}){try{
  const initial = firstCatalog;
  firstCatalog = null;
@@ -317,7 +351,9 @@ async function render({memberVerified=false}={}){try{
  }
  $('.account-label').textContent=currentMember||peekaaMember?'My account':'Log In/Sign Up';
  paintMiniBag();
- const route=location.hash.slice(1);main.onclick=main.oninput=main.onchange=null;document.body.classList.toggle('owner-view',route==='owner'&&admin);main.innerHTML=route==='bag'?cart():route==='owner'?(admin&&live?'':ownerPage()):route==='orders'?'<h1>My orders</h1>'+(live&&!session?btn('Sign in to track orders',live?'store-access':'account'):orderList(false)):route==='store-access'?account():(route==='account'||route==='peekaa-checkout')?memberAccount():route==='wishlist'||route.startsWith('search/')?productList(route):route.startsWith('product/')?productDetail(decodeURIComponent(route.slice(8))):shop();if(cfg.voucherTest&&route.startsWith('test-order/')){
+ const route=location.hash.slice(1);
+ if(route==='sandbox-owner')return sandboxDashboard();
+ main.onclick=main.oninput=main.onchange=null;document.body.classList.toggle('owner-view',route==='owner'&&admin);main.innerHTML=route==='bag'?cart():route==='owner'?(admin&&live?'':ownerPage()):route==='orders'?'<h1>My orders</h1>'+(live&&!session?btn('Sign in to track orders',live?'store-access':'account'):orderList(false)):route==='store-access'?account():(route==='account'||route==='peekaa-checkout')?memberAccount():route==='wishlist'||route.startsWith('search/')?productList(route):route.startsWith('product/')?productDetail(decodeURIComponent(route.slice(8))):shop();if(cfg.voucherTest&&route.startsWith('test-order/')){
    const o=sandboxOrders.find(o=>o.id===route.slice(11));
    main.innerHTML='<h1>Your order</h1>'+(o?sandboxReceipt(o):!peekaaMember?button('Sign in with Peekaa to view your order','peekaa-shop-login'):'<p>Test order unavailable for this account.</p>')+btn('Return to bag','bag');
    if(o?.state==='pending'||(o?.state==='paid'&&!o.peekaa_used_at)||sandboxReadError)receiptTimer=setTimeout(render,4000);
