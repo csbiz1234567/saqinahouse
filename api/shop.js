@@ -1,15 +1,13 @@
+import {customerAction} from '../server/member-commerce.js';
 import {customerProgress} from '../server/customer-progress.js';
 import {sandboxOwner,testOrders as readTestOrders} from '../server/sandbox-owner.js';
 import {manage} from '../server/workspace.js';
-import {due} from '../src/fulfilment.js';
 import {syncEvent} from '../server/peekaa-order-sync.js';
-import {memberFor} from '../server/hosted-test-orders.js';
 import {productCategories} from '../src/product-categories.js';
 import postgres from 'postgres';
 import {readFileSync} from 'node:fs';
 import Stripe from 'stripe';
 import push from 'web-push';
-import {randomUUID} from 'node:crypto';
 
 const env=process.env;
 const url='https://idfojnthnjupxerrlnal.supabase.co';
@@ -24,7 +22,7 @@ export const config={api:{bodyParser:false}};
 async function notify(id,title) {
   if(!env.VAPID_PRIVATE_KEY)return;
   push.setVapidDetails(env.VAPID_SUBJECT,env.VAPID_PUBLIC_KEY,env.VAPID_PRIVATE_KEY);
-  const rows=await sql`select * from saqina.subscriptions where recipient in (select buyer from saqina.orders where id=${id}) or recipient=${owner}`;
+  const rows=await sql`select * from saqina.subscriptions where recipient in (select buyer from saqina.orders where id=${id} union select peekaa_member from saqina.orders where id=${id}) or recipient=${owner}`;
   await Promise.all(rows.map(async r=>{try{await push.sendNotification(r.subscription,JSON.stringify({title,body:'Open Saqina House for order details.'}),{timeout:5000})}catch(e){if([404,410].includes(e.statusCode))await sql`delete from saqina.subscriptions where endpoint=${r.endpoint}`}}));
 }
 async function payment(id,paid,saleEvent){
@@ -74,6 +72,7 @@ export default async function handler(req,res){
    return res.json({ok:true});
  }
  const b=raw.length?JSON.parse(raw):{};
+ if(await customerAction(req,res,{action,body:b,sql,stripe,webhookSecret:env.STRIPE_WEBHOOK_SECRET,origin:env.SHOP_ORIGIN,expirePayment:id=>payment(id,false)}))return;
  if(action==='sandbox-owner')return await sandboxOwner(req,res,sql,b);
  if(action==='image'){
  const [pic]=await sql`select image from saqina.photos where id=${req.query.id}`;
@@ -90,6 +89,7 @@ export default async function handler(req,res){
  const admin=Boolean(user.email_confirmed_at) && (user.id===owner || (await sql`select 1 from saqina.managers where user_id=${user.id}`).length>0);
  if(action==='workspace'&&req.method==='GET'&&admin)return res.json({products:await sql`select * from saqina.products order by name`,activity:await sql`select * from saqina.activity order by id desc limit 500`});
  if(action==='orders'&&req.method==='GET'){
+ if(!admin)fail('Sign in with Peekaa to view customer orders.',403);
  const orders=await sql`select o.*,coalesce((select jsonb_agg(to_jsonb(e) order by e.id) from saqina.events e where e.order_id=o.id),'[]') as history from saqina.orders o where ${admin} or buyer=${user.id} order by created desc`;
  const testOrders=admin&&env.STRIPE_TEST_SECRET_KEY?await readTestOrders(sql):[];
  const syncQueue=admin?await sql`select event_key,order_id from saqina.peekaa_events where synced_at is null order by occurred_at limit 50`:[];
@@ -100,33 +100,6 @@ export default async function handler(req,res){
  const endpoint=new URL(b.endpoint);
  if(endpoint.protocol!=='https:'||!['fcm.googleapis.com','web.push.apple.com','updates.push.services.mozilla.com'].includes(endpoint.hostname)||endpoint.port||endpoint.username||endpoint.password)fail('Unsupported push provider.');
  await sql`insert into saqina.subscriptions values(${endpoint.href},${user.id},${sql.json(b)}) on conflict(endpoint) do update set recipient=excluded.recipient,subscription=excluded.subscription`;
- }else if(action==='checkout'){
- if(!stripe||!env.STRIPE_WEBHOOK_SECRET||!env.SHOP_ORIGIN)fail('Checkout is awaiting payment setup.',503);
- if(!Array.isArray(b.items)||!b.items.length||b.items.length>100)fail('Check your bag.');
- if(!['Delivery','Pickup'].includes(b.method))fail('Choose a fulfilment method.');
- const id=randomUUID();
- const peekaaMemberId=/(?:^|;\s*)__Host-saqina-member=/.test(req.headers.cookie||'')?(await memberFor(req)).id:null;
- const total=await sql.begin(async tx=>{
- const [settings]=await tx`select * from saqina.settings`;
- const destination=b.method==='Delivery'?field(b.destination):settings.pickup;
- if(!destination||!settings.returns)fail('Fulfilment details are incomplete.');
- await tx`select set_config('shop.reason',${'Reserve '+id},true)`;
- const items=[];let subtotal=0;
- for(const i of [...b.items].sort((a,c)=>String(a.id).localeCompare(String(c.id)))){
- const qty=integer(i.qty,1,99);
- const [p]=await tx`update saqina.products set reserved=reserved+${qty} where visible and (id::text=${i.id} or catalog_key=${i.id}) and price is not null and available>=${qty} returning *`;
- if(!p)fail('Availability changed. Refresh your bag.');
- if(items.some(x=>x.id===p.id))fail('Combine duplicate items.');items.push({id:p.id,catalog_key:p.catalog_key,name:p.name,photo:p.photo,size:p.size,variant:p.variant,price:p.price,eta:p.eta,qty,due:due(new Date(),p),shipping:'Items may ship separately'});subtotal+=p.price*qty;
- }
- const total=Math.round(subtotal*(100-settings.discount)/100)+(b.method==='Delivery'?settings.rate:0);
- if(total<50)fail('Order total must be at least S$0.50.');
- if(total!==b.total)fail('Pricing changed. Refresh and review the total.');
- await tx`insert into saqina.orders(id,buyer,buyer_email,peekaa_member,items,total,method,destination,terms) values(${id},${user.id},${user.email||null},${peekaaMemberId},${tx.json(items)},${total},${b.method},${destination},${tx.json(settings)})`;
- return total;
- });
- let session;
- try{session=await stripe.checkout.sessions.create({mode:'payment',allowed_payment_method_types:['card','paynow'],expires_at:Math.floor(Date.now()/1000)+1860,metadata:{shop:'saqina',order:id},payment_intent_data:{metadata:{shop:'saqina',order:id}},line_items:[{quantity:1,price_data:{currency:'sgd',unit_amount:total,product_data:{name:'Saqina House pre-order '+id.slice(0,8)}}}],success_url:env.SHOP_ORIGIN+'/#orders',cancel_url:env.SHOP_ORIGIN+'/#bag'},{idempotencyKey:id})}catch(e){if(e.type==='StripeInvalidRequestError')await payment(id,false);throw e}
- return res.json({redirect:session.url,orderId:id});
  }else{
  if(!admin)fail('Owner access required.',403);
  if(action==='retry-sync'){await syncEvent(sql,field(b.key,240));return res.json({ok:true})}

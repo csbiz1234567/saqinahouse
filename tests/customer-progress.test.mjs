@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {customerProgress} from '../server/customer-progress.js';
-import {deliveryProgress,receiptProof} from '../src/order-progress.js';
+import {deliveryProgress} from '../src/order-progress.js';
 import {listOrders,testReceipt} from '../server/hosted-test-orders.js';
 const id='12345678-abcd-4321-aaaa-123456789abc',receipt='cs_test_'+'A'.repeat(50);
 const fixture={id,state:'paid',fulfilment:'Shipped',timeline:[{stage:'Packing',at:'2026-12-05T03:00:00Z',actor:'private-staff-id'}],parcels:[{id:'private-parcel-id',courier:'Test courier',tracking:'TEST123',status:'Shipped',units:{privateProduct:1},timeline:[{next:'Shipped',at:'2026-12-05T04:00:00Z',actor:'private-staff-id',evidence:'private-proof'}]}]};
@@ -22,16 +22,12 @@ test('authenticated list remains scoped to the verified member and strips privat
  const orders=await listOrders('verified-member',db);
  assert.equal(calls,2);assert.equal(orders[0].fulfilment,'Shipped');assert.ok(!JSON.stringify(orders).includes('private-proof'));
 });
-test('signed-out receipt keeps exact session matching and the 48-hour limit for delivery history',async()=>{
+test('authenticated receipt requires the verified purchaser in addition to the original proof',async()=>{
+ const member={id:'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa'};
  const db=async(parts,...args)=>{
-  assert.deepEqual(args,[id,receipt]);assert.match(parts.join('?'),/where id=\? and session_id=\?/);assert.match(parts.join(''),/48 hours/);return [fixture];
+  assert.deepEqual(args,[id,receipt,member.id]);assert.match(parts.join('?'),/and member=\?/);return [fixture];
  };
- const order=await testReceipt({order:id,receipt},db);
- assert.equal(order.fulfilment,'Shipped');assert.equal(order.parcels[0].tracking,'TEST123');assert.ok(!JSON.stringify(order).includes('private-proof'));
- await assert.rejects(testReceipt({order:id,receipt:'wrong'},db),{status:404});
-});
-test('receipt recovery requires both a valid order ID and the original test-payment proof',()=>{
- const storage=value=>({getItem:()=>value});
- assert.deepEqual(receiptProof(storage(JSON.stringify({order:id,receipt}))),{order:id,receipt});
- for(const value of [null,'broken',JSON.stringify({order:id}),JSON.stringify({order:id,receipt:'cs_live_'+'A'.repeat(50)})])assert.equal(receiptProof(storage(value)),null);
+ const order=await testReceipt({order:id,receipt},db,member);
+ assert.equal(order.fulfilment,'Shipped');assert.equal(order.parcels[0].tracking,'TEST123');
+ await assert.rejects(testReceipt({order:id,receipt},db),{status:401});
 });

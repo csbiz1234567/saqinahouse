@@ -1,22 +1,26 @@
-import test from 'node:test'
-import assert from 'node:assert/strict'
-import {testReceipt,receiptUrl} from '../server/hosted-test-orders.js'
-const order='12345678-abcd-4321-aaaa-123456789abc',receipt='cs_test_'+'A'.repeat(50)
-test('Stripe return requests a single sandbox receipt without Peekaa login',async()=>{
- assert.equal(receiptUrl(order),'https://saqina-house.vercel.app/#test-order/'+order+'?receipt={CHECKOUT_SESSION_ID}')
- for(const state of ['pending','paid']){
- const db=async(parts,...args)=>{
-  assert.deepEqual(args,[order,receipt])
-  assert.match(parts.join('?'),/where id=\? and session_id=\?/)
-  assert.match(parts.join('?'),/48 hours/)
-  assert.doesNotMatch(parts[0],/member|email|select \*/)
-  return [{id:order,state}]
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {testReceipt,receiptUrl} from '../server/hosted-test-orders.js';
+import {createHandler} from '../api/test-voucher.js';
+const order='12345678-abcd-4321-aaaa-123456789abc',receipt='cs_test_'+'A'.repeat(50);
+const member={id:'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa'};
+test('new Stripe return links contain only the order ID, with account sign-in required',()=>{
+ assert.equal(receiptUrl(order),'https://saqina-house.vercel.app/#test-order/'+order);
+ assert.ok(!receiptUrl(order).includes('receipt='));
+});
+test('receipt proof alone, missing membership and a different verified account cannot unlock an order',async()=>{
+ let calls=0;
+ const db=async(parts,...args)=>{calls++;assert.deepEqual(args,[order,receipt,member.id]);assert.match(parts.join('?'),/where id=\? and session_id=\? and member=\?/);return []};
+ await assert.rejects(testReceipt({order,receipt},db),{status:401});assert.equal(calls,0);
+ await assert.rejects(testReceipt({order,receipt},db,member),{status:404});
+ for(const token of [undefined,order,receipt.replace('test','live')])await assert.rejects(testReceipt({order,receipt:token},db,member),{status:404});
+});
+test('every test order and checkout action verifies Peekaa before reading or creating anything',async()=>{
+ let calls=0;
+ const handler=createHandler({payments:{},verifyMember:async()=>{throw Object.assign(Error('Sign in with Peekaa'),{status:401})},readReceipt:()=>calls++,readOrders:()=>calls++,startCheckout:()=>calls++});
+ for(const [method,body] of [['GET',{}],['POST',{action:'receipt',order,receipt}],['POST',{items:[{}]}]]){
+  const res={setHeader(){},status(n){this.code=n;return this},json(v){this.body=v},end(){}};
+  await handler({method,headers:{origin:'https://saqina-house.vercel.app'},body},res);
+  assert.equal(res.code,401);assert.equal(calls,0);
  }
- assert.equal((await testReceipt({order,receipt},db)).state,state)
- }
-})
-test('missing, live, expired or mismatched session cannot unlock an order',async()=>{
- for(const token of [undefined,order,receipt.replace('test','live'),receipt+'x']){
-  await assert.rejects(testReceipt({order,receipt:token},async()=>[]),{status:404})
- }
-})
+});
