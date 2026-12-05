@@ -1,4 +1,13 @@
 import {currentReward,eligibleBenefits,voucherTotals,testOilPrice} from './voucher-terms.js';
+let returnProof;
+function captureReceipt(){
+ const match=location.hash.match(/^#test-order\/([a-f0-9-]{36})\?receipt=(cs_test_[a-zA-Z0-9]{24,180})$/);
+ if(!match)return;
+ returnProof={order:match[1],receipt:match[2]};
+ history.replaceState(history.state,'','#test-order/'+match[1]);
+ try{sessionStorage.setItem('saqina-receipt',JSON.stringify(returnProof))}catch{}
+}
+captureReceipt();
 const voucherKey='saqina-applied-test-voucher';
 import {workspace} from './owner.js';
 import {member as peekaaMember, readMember, openPeekaa, signOutMember} from './peekaa-member.js';
@@ -316,6 +325,7 @@ async function sandboxDashboard(){
  }
 }
 async function render({memberVerified=false}={}){try{
+ captureReceipt();
  const initial = firstCatalog;
  firstCatalog = null;
  const membership = live && !memberVerified ? firstMember ?? readMember() : null;
@@ -354,7 +364,26 @@ async function render({memberVerified=false}={}){try{
  const route=location.hash.slice(1);
  if(route==='sandbox-owner')return sandboxDashboard();
  main.onclick=main.oninput=main.onchange=null;document.body.classList.toggle('owner-view',route==='owner'&&admin);main.innerHTML=route==='bag'?cart():route==='owner'?(admin&&live?'':ownerPage()):route==='orders'?'<h1>My orders</h1>'+(live&&!session?btn('Sign in to track orders',live?'store-access':'account'):orderList(false)):route==='store-access'?account():(route==='account'||route==='peekaa-checkout')?memberAccount():route==='wishlist'||route.startsWith('search/')?productList(route):route.startsWith('product/')?productDetail(decodeURIComponent(route.slice(8))):shop();if(cfg.voucherTest&&route.startsWith('test-order/')){
-   const o=sandboxOrders.find(o=>o.id===route.slice(11));
+   const id=route.slice(11);
+   let o=sandboxOrders.find(o=>o.id===id);
+   let proof=returnProof;
+   try{proof??=JSON.parse(sessionStorage.getItem('saqina-receipt'))}catch{}
+   if(!o&&proof?.order===id){
+     main.innerHTML='<h1>Your order</h1><p>Checking payment…</p>';
+     try{
+       const r=await fetch('/api/test-voucher',{method:'POST',headers:{'Content-Type':'application/json'},
+         body:JSON.stringify({action:'receipt',order:id,receipt:proof.receipt}),cache:'no-store'});
+       if(r.ok)o=(await r.json()).order;
+       else if(r.status!==404)throw Error();
+     }catch{
+       if(location.hash==='#'+route){
+         main.innerHTML='<h1>Your order</h1><p>Payment confirmation delayed. Checking again…</p>';
+         receiptTimer=setTimeout(render,4000);
+       }
+       return;
+     }
+     if(location.hash!=='#'+route)return;
+   }
    main.innerHTML='<h1>Your order</h1>'+(o?sandboxReceipt(o):!peekaaMember?button('Sign in with Peekaa to view your order','peekaa-shop-login'):'<p>Test order unavailable for this account.</p>')+btn('Return to bag','bag');
    if(o?.state==='pending'||(o?.state==='paid'&&!o.peekaa_used_at)||sandboxReadError)receiptTimer=setTimeout(render,4000);
    if(o?.state==='paid'&&sessionStorage.getItem('saqina-test-order')===o.id){delete bag[testItem.id];persist();sessionStorage.removeItem('saqina-test-order');paintMiniBag();}

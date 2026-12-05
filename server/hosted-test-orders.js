@@ -60,8 +60,21 @@ export async function checkout(member,body){
   }
   if(o.qty!==qty || o.total!==total)fail('An existing checkout has different terms.',409);
   const coupon=await stripe.coupons.create({percent_off:v.percent,name:v.label,duration:'once',max_redemptions:1},{idempotencyKey:'voucher-'+o.id});
-  const s=await stripe.checkout.sessions.create({mode:'payment',allowed_payment_method_types:['card','paynow'],line_items:[{price:price.id,quantity:qty}],discounts:[{coupon:coupon.id}],metadata:{shop:'saqina-hosted-test',order:o.id},success_url:origin+'/#test-order/'+o.id,cancel_url:origin+'/#bag'},{idempotencyKey:'checkout-'+o.id});
+  const s=await stripe.checkout.sessions.create({mode:'payment',allowed_payment_method_types:['card','paynow'],line_items:[{price:price.id,quantity:qty}],discounts:[{coupon:coupon.id}],metadata:{shop:'saqina-hosted-test',order:o.id},success_url:receiptUrl(o.id),cancel_url:origin+'/#bag'},{idempotencyKey:'checkout-'+o.id});
   if(s.livemode!==false||s.amount_total!==total)throw Error('Unexpected checkout total');
   await sql`update saqina.test_orders set session_id=${s.id} where id=${o.id}`;
   return {order:o.id,url:s.url};
+}
+
+// Stripe substitutes this placeholder after checkout. Keep it out of HTTP URLs and logs.
+export const receiptUrl=id=>origin+'/#test-order/'+id+'?receipt={CHECKOUT_SESSION_ID}';
+export async function testReceipt({order,receipt},dbClient=sql){
+ if(typeof order!=='string'||!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(order)
+    ||typeof receipt!=='string'||!/^cs_test_[a-zA-Z0-9]{24,180}$/.test(receipt))fail('Receipt unavailable.',404);
+ // Only the verified payment handler can set paid. Never grant account access.
+ const [row]=await dbClient`select id,state,qty,subtotal,total,label,peekaa_used_at,fulfilment
+  from saqina.test_orders where id=${order} and session_id=${receipt}
+  and created_at > now()-interval '48 hours'`;
+ if(!row)fail('Receipt unavailable.',404);
+ return row;
 }
