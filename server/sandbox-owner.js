@@ -1,5 +1,6 @@
 import {createHmac, timingSafeEqual, scryptSync} from 'node:crypto';
 import {manage} from './workspace.js';
+import {sameStorefrontOrigin} from './shop-origin.js';
 
 const account = 'owner@example.test';
 const cookie = '__Host-saqina-sandbox';
@@ -21,7 +22,7 @@ export async function sandboxOwner(req,res,sql,body) {
   const setCookie = (value,age) => res.setHeader('Set-Cookie',
     cookie+'='+value+'; Path=/; Max-Age='+age+'; Secure; HttpOnly; SameSite=Strict');
   if (req.method==='POST') {
-    if (req.headers.origin!=='https://saqina-house.vercel.app')
+    if (!sameStorefrontOrigin(req.headers))
       return res.status(403).json({error:'Open the sandbox on Saqina House.'});
     if (body.kind==='Logout') {
       setCookie('',0);
@@ -41,7 +42,19 @@ export async function sandboxOwner(req,res,sql,body) {
   if (!(Number(expires)>Date.now()) || !/^[a-f0-9]{64}$/.test(signature||'') ||
       !timingSafeEqual(Buffer.from(signature),Buffer.from(sign(expires))))
     return res.status(401).json({error:'Sign in to the sandbox.'});
-  if (req.method==='GET') return res.json({orders:await testOrders(sql)});
+  if (req.method==='GET') {
+    const [stock] = await sql`select physical, reserved from saqina.test_stock where singleton`;
+    return res.json({orders:await testOrders(sql),stock});
+  }
+  if (req.method==='POST' && body.kind==='Add test stock') {
+    const {qty,physical} = body;
+    if (!Number.isSafeInteger(qty) || qty<1 || qty>99 || !Number.isSafeInteger(physical))
+      return res.status(400).json({error:'Enter a test stock quantity from 1 to 99.'});
+    const [stock] = await sql`update saqina.test_stock set physical=physical+${qty}
+      where singleton and physical=${physical} returning physical, reserved`;
+    if (!stock) return res.status(409).json({error:'Stock changed. Refresh the sandbox and try again.'});
+    return res.json({ok:true,stock});
+  }
   if (req.method!=='POST' || body.kind!=='Order' || body.sandbox!==true)
     return res.status(403).json({error:'Test deliveries only.'});
   await manage(sql,body,account);

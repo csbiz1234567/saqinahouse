@@ -11,7 +11,7 @@ const sum=(a,k)=>a.reduce((n,p)=>n+p[k],0)
 const status=p=>p.preorder?'Pre-order':!p.available?'Out of stock':p.available<=p.threshold?'Low stock':'In stock'
 const tabs=['All products','In stock','Low stock','Out of stock','Pre-order']
 const btn=(label,key='',cls='')=>`<button type="button" class="${cls}" data-do="${key}">${label}</button>`
-export function workspace(root,{peekaaSales,products,activity,orders,ownerTestOrders=[],testOnly=false,api,render,esc:E,money,salesSummary,settings}){
+export function workspace(root,{peekaaSales,products,activity,orders,ownerTestOrders=[],testOnly=false,testStock,api,render,esc:E,money,salesSummary,settings}){
  const saved=root.querySelector('#ow')?workspaceState.get(root):null
  const previous=saved?.testOnly===testOnly?saved:null
  if(testOnly&&!previous){page='Overview';queue='Stripe test'}else if(!testOnly&&queue==='Stripe test'){queue='All'}
@@ -98,7 +98,8 @@ function table(){
  }else if(page==='Overview'||page==='Sales tracker'){
   patchHTML(c,'<div id="reports"></div>',{preserve:['#results','#reports']})
   tracker($('#reports'),testOnly?tests:orders,E,money,page==='Sales tracker',testOnly,reportFilters,peekaaSales)
-  if(page==='Overview')c.insertAdjacentHTML('beforeend',testOnly?'<div class="notice">Test orders only'+btn('Manage deliveries','queue:Stripe test')+'</div>':'<div class="metrics">'+['Pending','Dispatch','Overdue'].map(k=>card({Pending:'Pending payment',Dispatch:'Awaiting dispatch',Overdue:'Overdue deliveries'}[k],groups[k].length,'Review orders →','queue:'+k,'▤')).join('')+card('Low / out of stock',low.length,'Review stock','low','◇')+'</div><div class="box pad">'+salesSummary()+'</div>')
+  if(page==='Overview')c.insertAdjacentHTML('beforeend',testOnly?'<div class="notice">Test orders only'+btn('Manage deliveries','queue:Stripe test')+'</div>'+
+    (testStock?'<div class="box pad"><h3>Sandbox inventory</h3><p>'+testStock.physical+' on hand · '+testStock.reserved+' reserved · '+(testStock.physical-testStock.reserved)+' available</p>'+btn('Add test stock','test-stock')+'</div>':''):'<div class="metrics">'+['Pending','Dispatch','Overdue'].map(k=>card({Pending:'Pending payment',Dispatch:'Awaiting dispatch',Overdue:'Overdue deliveries'}[k],groups[k].length,'Review orders →','queue:'+k,'▤')).join('')+card('Low / out of stock',low.length,'Review stock','low','◇')+'</div><div class="box pad">'+salesSummary()+'</div>')
  }
  else if(page==='Categories')patchHTML(c,cats.map(([k,l])=>btn(l+'　'+rows.filter(p=>p.cat===k).length,'cat:'+k)).join(' '),{preserve:['#results','#reports']})
  else if(page==='Settings')patchHTML(c,settings(),{preserve:['#results','#reports']})
@@ -186,6 +187,9 @@ function table(){
  if(cmd==='cell')return quickEdit(p,next)
  if(cmd==='close')return $('dialog').close()
  if(cmd==='edit'||cmd==='bulk')return editor(p,cmd==='bulk')
+ if(cmd==='test-stock'&&testOnly&&testStock)return modal('Add test stock',
+  input('Units','qty',1,'number','required min="1" max="99"'),'Add units',
+  f=>({kind:'Add test stock',qty:+f.qty,physical:testStock.physical}))
  if(cmd==='stock')return modal('Adjust stock',select('Product','id',rows.map(r=>[r.id,r.name+' · '+r.sku]),id)+select('Movement','mode',[['Increase','Add on hand'],['Decrease','Deduct on hand'],['Incoming','Add incoming'],['Receive','Receive against incoming']])+input('Units','qty',1,'number','required min="1"')+input('Reason / reference','note','','text','required'),'Record movement',f=>({...f,kind:'Stock',qty:+f.qty,rev:rows.find(x=>x.id===f.id).revision}))
  if(cmd==='order'){
  const o=groups[queue].find(x=>x.id===id)

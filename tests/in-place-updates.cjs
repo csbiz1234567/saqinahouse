@@ -7,12 +7,12 @@ const fs=require('node:fs/promises');
 const path=require('node:path');
 const root=path.resolve(__dirname,'..');
 const mime={'.js':'text/javascript','.css':'text/css','.html':'text/html','.webp':'image/webp','.png':'image/png','.svg':'image/svg+xml','.mp4':'video/mp4'};
-let sandboxOrders=[];
+let sandboxOrders=[],sandboxStock;
 const server=http.createServer(async(req,res)=>{
  const url=new URL(req.url,'http://localhost');
  if(url.pathname==='/api/shop'&&url.searchParams.get('action')==='sandbox-owner'){
-  if(req.method==='POST'){let raw='';for await(const chunk of req)raw+=chunk;const payload=JSON.parse(raw);if(payload.kind==='Order'){const order=sandboxOrders.find(o=>o.id===payload.id);order.fulfilment=payload.next;order.timeline.push({stage:payload.next})}}
-  res.setHeader('Content-Type','application/json');res.end(JSON.stringify({orders:sandboxOrders}));return
+  if(req.method==='POST'){let raw='';for await(const chunk of req)raw+=chunk;const payload=JSON.parse(raw);if(payload.kind==='Order'){const order=sandboxOrders.find(o=>o.id===payload.id);order.fulfilment=payload.next;order.timeline.push({stage:payload.next})}else if(payload.kind==='Add test stock'){assert.equal(payload.physical,sandboxStock.physical);sandboxStock.physical+=payload.qty}}
+  res.setHeader('Content-Type','application/json');res.end(JSON.stringify({orders:sandboxOrders,stock:sandboxStock}));return
  }
  if(url.pathname.startsWith('/api/')){res.setHeader('Content-Type','application/json');res.end(JSON.stringify(url.searchParams.get('action')==='config'?{live:false}:{}));return}
  if(url.pathname==='/fixture'){res.setHeader('Content-Type','text/html');res.end('<link rel="stylesheet" href="/style.css"><main id="main"></main>');return}
@@ -137,9 +137,14 @@ async function cartChecks(page,origin){
 }
 
 async function sandboxChecks(page,origin){
+ sandboxStock={physical:20,reserved:0};
  sandboxOrders=[1,2].map(i=>({id:'sandbox-'+i,state:'paid',qty:1,total:2000,physical:20,reserved:0,fulfilment:'Packing',created:new Date().toISOString(),parcels:[],timeline:[{stage:'Packing'}]}));
  await page.goto(origin+'/#sandbox-owner');
  await page.locator('#ow').waitFor();
+ await page.getByRole('button',{name:'Add test stock'}).click();
+ await page.getByLabel('Units').fill('2');
+ await page.getByRole('button',{name:'Add units'}).click();
+ await page.getByText('22 on hand · 0 reserved · 22 available').waitFor();
  await page.locator('aside [data-do="nav:2"]').click();
  await page.evaluate(()=>{window.sandboxShell=document.querySelector('#ow');window.otherOrder=document.querySelector('[data-order-id="sandbox-2"]')});
  await page.locator('[data-do="order:sandbox-1:Ready to ship:"]').click();

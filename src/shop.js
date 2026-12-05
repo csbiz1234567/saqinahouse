@@ -228,7 +228,7 @@ function testVoucherForm(){
  </form>`;
 }
 function sandboxReceipt(o){
- return '<article class="card" data-order-id="'+esc(o.id)+'"><h2>Test order '+esc(o.id.slice(0,8))+'</h2><strong>'+({paid:'Paid',pending:'Awaiting payment confirmation',expired:'Expired'})[o.state]+'</strong><p>'+o.qty+' × SQN face oil · '+money(o.subtotal)+'<br>'+esc(o.label)+' · −'+money(o.subtotal-o.total)+'<br>Total · '+money(o.total)+'</p><p>Test voucher · '+({paid:o.peekaa_used_at?'Used · Peekaa test wallet':'Used · Peekaa sync pending',pending:'Reserved',expired:'Released'})[o.state]+'</p>'+deliveryProgress(o,esc)+'</article>';
+ return '<article class="card" data-order-id="'+esc(o.id)+'"><h2>Test order '+esc(o.id.slice(0,8))+'</h2><strong>'+({paid:'Paid',pending:'Awaiting payment confirmation',expired:'Expired'})[o.state]+'</strong><p>'+o.qty+' × SQN face oil · '+money(o.subtotal)+'<br>'+esc(o.label)+' · −'+money(o.subtotal-o.total)+'<br>Total · '+money(o.total)+'</p><p>Test voucher · '+({paid:o.peekaa_used_at?'Used · Peekaa test wallet':'Applied · awaiting Peekaa confirmation',pending:'Reserved · not used',expired:'Released · not used'})[o.state]+'</p>'+deliveryProgress(o,esc)+'</article>';
 }
 function sandboxBag(){
  return '<section class="panel"><h2>Stripe test checkout</h2><p>Sandbox items only. The designated demo account uses the selected 10%, 15% or 20% voucher from its actual Peekaa wallet on successful payment. Other accounts keep their live rewards.</p><p>'+esc(testItem.name)+' · S$20.00</p>'+button('−','minus',testItem.id)+' '+bag[testItem.id]+' '+button('+','add',testItem.id)+'<p>Subtotal · '+money(testItem.price*bag[testItem.id])+'</p>'+testVoucherForm()+'</section>'+ (items().some(p=>p.id!==testItem.id)?'<p>Your other items are saved in this bag for a separate checkout.</p>':'');
@@ -314,7 +314,7 @@ async function sandboxDashboard(){
  try{
    const data=await request();
    if(location.hash!==route)return;
-   workspace(main,{testOnly:true,products:[],activity:[],orders:[],ownerTestOrders:data.orders,
+   workspace(main,{testOnly:true,products:[],activity:[],orders:[],ownerTestOrders:data.orders,testStock:data.stock,
      api:request,render,esc,money});
  }catch(error){
    if(location.hash!==route)return;

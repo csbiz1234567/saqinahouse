@@ -5,8 +5,9 @@ import {createHandler} from '../api/test-voucher.js';
 const order='12345678-abcd-4321-aaaa-123456789abc',receipt='cs_test_'+'A'.repeat(50);
 const member={id:'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa'};
 test('new Stripe return links contain only the order ID, with account sign-in required',()=>{
- assert.equal(receiptUrl(order),'https://saqina-house.vercel.app/#test-order/'+order);
- assert.ok(!receiptUrl(order).includes('receipt='));
+ for(const origin of ['https://saqinahouse.com','https://saqina-house.vercel.app']){
+  assert.equal(receiptUrl(order,origin),origin+'/#test-order/'+order);
+ }
 });
 test('receipt proof alone, missing membership and a different verified account cannot unlock an order',async()=>{
  let calls=0;
@@ -20,7 +21,7 @@ test('every test order and checkout action verifies Peekaa before reading or cre
  const handler=createHandler({payments:{},verifyMember:async()=>{throw Object.assign(Error('Sign in with Peekaa'),{status:401})},readReceipt:()=>calls++,readOrders:()=>calls++,startCheckout:()=>calls++});
  for(const [method,body] of [['GET',{}],['POST',{action:'receipt',order,receipt}],['POST',{items:[{}]}]]){
   const res={setHeader(){},status(n){this.code=n;return this},json(v){this.body=v},end(){}};
-  await handler({method,headers:{origin:'https://saqina-house.vercel.app'},body},res);
+  await handler({method,headers:{host:'saqinahouse.com',origin:'https://saqinahouse.com'},body},res);
   assert.equal(res.code,401);assert.equal(calls,0);
  }
 });

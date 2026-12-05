@@ -7,7 +7,6 @@ import Stripe from 'stripe';
 import {readFileSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
 
-export const origin='https://saqina-house.vercel.app';
 const key=process.env.STRIPE_TEST_SECRET_KEY||'';
 export const stripe=/^(sk|rk|rkcs)_test_/.test(key)?new Stripe(key):null;
 const db=process.env.SHOP_DATABASE_URL;
@@ -16,22 +15,29 @@ const fail=(message,status=400)=>{throw Object.assign(new Error(message),{status
 export {memberFor} from './peekaa-identity.js';
 export async function listOrders(member,dbClient=sql){
   const pending=await dbClient`select id from saqina.test_orders where member=${member} and state='paid' and peekaa_used_at is null limit 5`;
-  await Promise.allSettled(pending.map(o=>syncTestWallet(sql,o.id)));
+  await Promise.allSettled(pending.map(o=>syncTestWallet(dbClient,o.id)));
   return (await dbClient`select id,voucher,period,label,qty,subtotal,total,state,peekaa_used_at,fulfilment,timeline,parcels from saqina.test_orders where member=${member} order by created_at desc`).map(customerProgress);
 }
 export async function applyEvent(s,dbClient=sql){
   if(s.livemode!==false||s.mode!=='payment'||s.metadata?.shop!=='saqina-hosted-test')return;
-  await dbClient.begin(async tx=>{
+  const expired=s.status==='expired'||s.asyncFailed===true;
+  const completed=s.status==='complete'&&!expired;
+  if(!expired&&!completed)return;
+  const canSync=await dbClient.begin(async tx=>{
     const [o]=await tx`select * from saqina.test_orders where id=${s.metadata.order} for update`;
     if(!o||s.id!==o.session_id||s.currency!=='sgd'||s.amount_total!==o.total||s.amount_subtotal!==o.subtotal||s.total_details?.amount_discount!==o.subtotal-o.total)throw Error('Test order mismatch');
-    if(o.state!=='pending')return;
-    if(s.payment_status==='paid'||(s.payment_status==='no_payment_required'&&o.total===0)){
-      await tx`update saqina.test_orders set state='paid',paid_at=now() where id=${o.id}`;
-    }else if(s.status==='expired'||s.asyncFailed)await tx`update saqina.test_orders set state='expired' where id=${o.id}`;
+    if(expired){
+      if(o.state==='pending')await tx`update saqina.test_orders set state='expired' where id=${o.id}`;
+      return false;
+    }
+    const settled=s.payment_status==='paid'||(s.payment_status==='no_payment_required'&&o.total===0);
+    if(!settled||o.state==='expired')return false;
+    if(o.state==='pending')await tx`update saqina.test_orders set state='paid',paid_at=now() where id=${o.id}`;
+    return true;
   });
-  await syncTestWallet(dbClient,s.metadata.order);
+  if(canSync)await syncTestWallet(dbClient,s.metadata.order);
 }
-export async function checkout(member,body){
+export async function checkout(member,body,origin){
   const items=body?.items;
   if(items?.length!==1||items[0].id!=='sqn-test-oil'||!Number.isInteger(items[0].qty)||items[0].qty<1||items[0].qty>99)fail('Use the sandbox face oil for test checkout.');
   const v=eligibleBenefits(member.wallet).find(item=>item.id===body.voucherId);
@@ -47,7 +53,7 @@ export async function checkout(member,body){
   if(o.state==='paid')fail('You have already used this test voucher.');
   if(o.session_id){
     const s=await stripe.checkout.sessions.retrieve(o.session_id);
-    if(s.status==='expired'){await applyEvent(s);return checkout(member,body);}
+    if(s.status==='expired'){await applyEvent(s);return checkout(member,body,origin);}
     if(s.status==='complete'){await applyEvent(s);return {url:origin+'/#test-order/'+o.id};}
     if(o.qty!==qty)fail('An open checkout already reserves this voucher. Restore the original quantity of '+o.qty+' or wait for it to expire.');
     if(s.livemode!==false || s.amount_total!==total || s.currency!=='sgd')fail('Checkout total mismatch.',409);
@@ -55,14 +61,14 @@ export async function checkout(member,body){
   }
   if(o.qty!==qty || o.total!==total)fail('An existing checkout has different terms.',409);
   const coupon=await stripe.coupons.create({percent_off:v.percent,name:v.label,duration:'once',max_redemptions:1},{idempotencyKey:'voucher-'+o.id});
-  const s=await stripe.checkout.sessions.create({mode:'payment',allowed_payment_method_types:['card','paynow'],line_items:[{price:price.id,quantity:qty}],discounts:[{coupon:coupon.id}],metadata:{shop:'saqina-hosted-test',order:o.id},success_url:receiptUrl(o.id),cancel_url:origin+'/#bag'},{idempotencyKey:'checkout-'+o.id});
+  const s=await stripe.checkout.sessions.create({mode:'payment',allowed_payment_method_types:['card','paynow'],line_items:[{price:price.id,quantity:qty}],discounts:[{coupon:coupon.id}],metadata:{shop:'saqina-hosted-test',order:o.id},success_url:receiptUrl(o.id,origin),cancel_url:origin+'/#bag'},{idempotencyKey:'checkout-'+o.id});
   if(s.livemode!==false||s.amount_total!==total)throw Error('Unexpected checkout total');
   await sql`update saqina.test_orders set session_id=${s.id} where id=${o.id}`;
   return {order:o.id,url:s.url};
 }
 
 // Stripe substitutes this placeholder after checkout. Keep it out of HTTP URLs and logs.
-export const receiptUrl=id=>origin+'/#test-order/'+id;
+export const receiptUrl=(id,origin)=>origin+'/#test-order/'+id;
 export async function testReceipt({order,receipt},dbClient=sql,member){
  const owner=memberId(member);
  if(typeof order!=='string'||!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(order)
