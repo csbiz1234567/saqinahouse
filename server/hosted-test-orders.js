@@ -24,9 +24,9 @@ export async function listOrders(member){
   await Promise.allSettled(pending.map(o=>syncTestWallet(sql,o.id)));
   return sql`select id,voucher,period,label,qty,subtotal,total,state,peekaa_used_at,fulfilment from saqina.test_orders where member=${member} order by created_at desc`;
 }
-export async function applyEvent(s){
+export async function applyEvent(s,dbClient=sql){
   if(s.livemode!==false||s.mode!=='payment'||s.metadata?.shop!=='saqina-hosted-test')return;
-  await sql.begin(async tx=>{
+  await dbClient.begin(async tx=>{
     const [o]=await tx`select * from saqina.test_orders where id=${s.metadata.order} for update`;
     if(!o||s.id!==o.session_id||s.currency!=='sgd'||s.amount_total!==o.total||s.amount_subtotal!==o.subtotal||s.total_details?.amount_discount!==o.subtotal-o.total)throw Error('Test order mismatch');
     if(o.state!=='pending')return;
@@ -34,7 +34,7 @@ export async function applyEvent(s){
       await tx`update saqina.test_orders set state='paid',paid_at=now() where id=${o.id}`;
     }else if(s.status==='expired'||s.asyncFailed)await tx`update saqina.test_orders set state='expired' where id=${o.id}`;
   });
-  await syncTestWallet(sql,s.metadata.order);
+  await syncTestWallet(dbClient,s.metadata.order);
 }
 export async function checkout(member,body){
   const items=body?.items;

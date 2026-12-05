@@ -4,3 +4,8 @@ if(process.env.VERIFY_SAQINA_SYNC==='1'){
  if(!await syncReady())throw Error('Peekaa did not confirm merchant and branch permissions')
  console.log('Verified Peekaa sales connection and Stripe sandbox isolation')
 }
+if(process.env.VERIFY_SAQINA_SYNC==='1' && process.env.SAQINA_DEMO_REDEEM==='enabled'){
+ const {demoReady}=await import('../server/peekaa-order-sync.js')
+ if(!await demoReady())throw Error('Demo replay check failed')
+ console.log('Verified existing demo voucher receipt replay')
+}

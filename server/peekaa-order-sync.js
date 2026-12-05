@@ -26,3 +26,14 @@ export async function syncEvent(sql,key){
  await sendPeekaaEvent(event);
  await sql`update saqina.peekaa_events set synced_at=now() where event_key=${key}`;
 }
+
+// Separate from live sales. Peekaa independently checks the demo receipt and membership.
+export async function redeemDemo(payload){
+ return fetch(project+'/rest/v1/rpc/saqina_demo_redeem',{
+  method:'POST',headers:await connection(),body:JSON.stringify(payload),signal:AbortSignal.timeout(8000)
+ });
+}
+export async function demoReady(){
+ const response=await fetch(project+'/rest/v1/rpc/saqina_demo_check',{method:'POST',headers:await connection(),body:'{}',signal:AbortSignal.timeout(8000)})
+ return response.ok && await response.json()===true
+}
