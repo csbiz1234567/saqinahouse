@@ -1,3 +1,4 @@
+import {customerProgress} from './customer-progress.js';
 import {eligibleBenefits,voucherTotals,testOilPrice} from '../src/voucher-terms.js';
 import {syncTestWallet} from './test-wallet.js';
 import postgres from 'postgres';
@@ -19,10 +20,10 @@ export async function memberFor(req){
   const {member}=await r.json();if(!member?.id)fail('Membership unavailable.',401);
   return member;
 }
-export async function listOrders(member){
-  const pending=await sql`select id from saqina.test_orders where member=${member} and state='paid' and peekaa_used_at is null limit 5`;
+export async function listOrders(member,dbClient=sql){
+  const pending=await dbClient`select id from saqina.test_orders where member=${member} and state='paid' and peekaa_used_at is null limit 5`;
   await Promise.allSettled(pending.map(o=>syncTestWallet(sql,o.id)));
-  return sql`select id,voucher,period,label,qty,subtotal,total,state,peekaa_used_at,fulfilment from saqina.test_orders where member=${member} order by created_at desc`;
+  return (await dbClient`select id,voucher,period,label,qty,subtotal,total,state,peekaa_used_at,fulfilment,timeline,parcels from saqina.test_orders where member=${member} order by created_at desc`).map(customerProgress);
 }
 export async function applyEvent(s,dbClient=sql){
   if(s.livemode!==false||s.mode!=='payment'||s.metadata?.shop!=='saqina-hosted-test')return;
@@ -72,11 +73,11 @@ export async function testReceipt({order,receipt},dbClient=sql){
  if(typeof order!=='string'||!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(order)
     ||typeof receipt!=='string'||!/^cs_test_[a-zA-Z0-9]{24,180}$/.test(receipt))fail('Receipt unavailable.',404);
  // Only the verified payment handler can set paid. Never grant account access.
- const [row]=await dbClient`select id,state,qty,subtotal,total,label,peekaa_used_at,fulfilment
+ const [row]=await dbClient`select id,state,qty,subtotal,total,label,peekaa_used_at,fulfilment,timeline,parcels
   from saqina.test_orders where id=${order} and session_id=${receipt}
   and created_at > now()-interval '48 hours'`;
  if(!row)fail('Receipt unavailable.',404);
- return row;
+ return customerProgress(row);
 }
 
 // Demo-only read model. Never post test payments into the merchant's revenue ledger.

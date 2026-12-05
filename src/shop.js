@@ -1,3 +1,4 @@
+import {deliveryProgress,trackingRoute,receiptProof} from './order-progress.js';
 import {patchHTML} from './patch-html.js';
 import {currentReward,eligibleBenefits,voucherTotals,testOilPrice} from './voucher-terms.js';
 let returnProof;
@@ -183,6 +184,22 @@ function testReceipt(o,ownerView){
  (ownerView&&net.merchandise+net.delivery>0?'<form data-refund="'+esc(o.id)+'"><label>Merchandise refund (SGD)<input name="merchandise" type="number" min="0" max="'+net.merchandise/100+'" step=".01" value="0" required></label><label>Delivery refund (SGD)<input name="delivery" type="number" min="0" max="'+net.delivery/100+'" step=".01" value="0" required></label><button>Apply test refund</button> <button name="full" formnovalidate>Refund remaining total</button></form>':'');
 }
 let sandboxOrders=[], sandboxReadError=false,receiptTimer;
+function scheduleTracking(delay=15000){
+ clearTimeout(receiptTimer);
+ receiptTimer=setTimeout(()=>{receiptTimer=null;if(!trackingRoute(location.hash))return;if(document.hidden)return scheduleTracking(delay);render()},delay);
+}
+function trackingHelp(){
+ return '<section class="panel"><p>Updates automatically while this page is open.</p>'+button('Refresh tracking','refresh-tracking')+
+ (cfg.vapid&&session?button('Enable browser order alerts','alerts'):'<p>Automatic messages are not enabled. Return here to check your order status.</p>')+'</section>';
+}
+function customerOrders(){
+ const proof=receiptProof(sessionStorage);
+ return '<h1>Track your orders</h1>'+trackingHelp()+
+ (live?(session?'<section id="shop-orders"><h2>Shop orders</h2>'+orderList(false)+'</section>':
+ '<section><h2>Shop orders</h2><p>Sign in with the shop account used at checkout to view your orders.</p>'+btn('Sign in to shop orders','store-access')+'</section>'):orderList(false))+
+ (proof?'<section><h2>Recent receipt</h2>'+btn('Track your recent test order','test-order/'+proof.order)+'<p>Your signed-out receipt is available for 48 hours after purchase. Sign in with the Peekaa account used for the purchase to track it later.</p></section>':'')+
+ (cfg.voucherTest?'<section id="peekaa-orders"><h2>Stripe test orders</h2>'+(peekaaMember?(sandboxReadError?'<p>Tracking is temporarily unavailable. Please try again.</p>':sandboxOrders.length?sandboxOrders.map(sandboxReceipt).join(''):'<p>No test orders are linked to this Peekaa account.</p>'):'<p>Sign in with the Peekaa account used for your test purchase.</p>'+button('Sign in with Peekaa','peekaa-shop-login'))+'</section>':'');
+}
 const testItem={id:'sqn-test-oil',name:'SQN face oil · sandbox item',price:testOilPrice,available:99,photo:'/cell-repair-card.webp',brand:'SQN Beauty Expert',eta:'Test checkout',size:'30 ml'};
 function voucherOptions(){
  return eligibleBenefits(peekaaMember?.wallet).filter(v=>!sandboxOrders.some(o=>
@@ -215,7 +232,7 @@ function testVoucherForm(){
  </form>`;
 }
 function sandboxReceipt(o){
- return '<article class="card" data-order-id="'+esc(o.id)+'"><h2>Test order '+esc(o.id.slice(0,8))+'</h2><strong>'+({paid:'Paid',pending:'Awaiting payment confirmation',expired:'Expired'})[o.state]+'</strong><p>'+o.qty+' × SQN face oil · '+money(o.subtotal)+'<br>'+esc(o.label)+' · −'+money(o.subtotal-o.total)+'<br>Total · '+money(o.total)+'</p><p>Test voucher · '+({paid:o.peekaa_used_at?'Used · Peekaa test wallet':'Used · Peekaa sync pending',pending:'Reserved',expired:'Released'})[o.state]+'</p><p>Test fulfilment · '+esc(o.fulfilment)+'</p></article>';
+ return '<article class="card" data-order-id="'+esc(o.id)+'"><h2>Test order '+esc(o.id.slice(0,8))+'</h2><strong>'+({paid:'Paid',pending:'Awaiting payment confirmation',expired:'Expired'})[o.state]+'</strong><p>'+o.qty+' × SQN face oil · '+money(o.subtotal)+'<br>'+esc(o.label)+' · −'+money(o.subtotal-o.total)+'<br>Total · '+money(o.total)+'</p><p>Test voucher · '+({paid:o.peekaa_used_at?'Used · Peekaa test wallet':'Used · Peekaa sync pending',pending:'Reserved',expired:'Released'})[o.state]+'</p>'+deliveryProgress(o,esc)+'</article>';
 }
 function sandboxBag(){
  return '<section class="panel"><h2>Stripe test checkout</h2><p>Sandbox items only. The designated demo account uses the selected 10%, 15% or 20% voucher from its actual Peekaa wallet on successful payment. Other accounts keep their live rewards.</p><p>'+esc(testItem.name)+' · S$20.00</p>'+button('−','minus',testItem.id)+' '+bag[testItem.id]+' '+button('+','add',testItem.id)+'<p>Subtotal · '+money(testItem.price*bag[testItem.id])+'</p>'+testVoucherForm()+'</section>'+ (items().some(p=>p.id!==testItem.id)?'<p>Your other items are saved in this bag for a separate checkout.</p>':'');
@@ -230,7 +247,7 @@ function bagContents(){if(cfg.voucherTest&&bag[testItem.id])return sandboxBag();
  return (items().length>1?'<p>Items may ship separately.</p>':'')+(!items().length?'<p>Your bag is empty.</p>'+btn('Browse pre-orders','shop')+(cfg.voucherTest?' '+button('Add two sandbox oils','test-bag'):''):items().map(p=>'<div class="card row" data-product-id="'+esc(p.id)+'"><span>'+esc(p.name)+' · '+esc(p.eta)+' · '+money(p.price)+'</span><span>'+button('−','minus',p.id)+' '+bag[p.id]+' '+button('+','add',p.id)+'</span></div>').join('')+policies()+'<form class="panel" id="checkout">'+checkoutChoice()+'<h2>Fulfilment</h2><label>Receive your order<select name="method"><option>Delivery</option>'+(state.settings.pickup?'<option>Pickup</option>':'')+'</select></label><div id="destination"></div><small id="draft-status" role="status"></small><p id="total"></p><button>'+(live?'Continue to payment':'Place sample pre-order')+'</button></form>')}
 function fulfil(){const f=$('#checkout');if(!f)return;const m=f.methodChoice?.value||f.elements.namedItem('method').value;patchHTML($('#destination'),m==='Pickup'?'<p>'+esc(state.settings.pickup)+'</p>':(live||sandbox)?input('Delivery address and postal code','destination',sandbox?draft.fields.destination:'','required maxlength="300" autocomplete="street-address"'):'<p>Sample delivery address is used in this preview.</p>');updateTotal(m)}
 function updateTotal(m){$('#total').textContent='Total including '+(m==='Delivery'?money(state.settings.rate)+' delivery':'pickup')+(state.settings.discount?' and '+state.settings.discount+'% discount':'')+' · '+money(total(m))}
-function orderList(ownerView){const visible=sandbox&&!ownerView?orders.filter(o=>!o.purchase?.memberId||o.purchase.memberId===currentMember):orders;return visible.length?visible.map(o=>{const flow=stages(o),idx=flow.indexOf(o.stage),next=idx>=0&&flow[idx+1];return '<article class="card" data-order-id="'+esc(o.id)+'"><div class="row"><small>ORDER '+esc(o.id.slice(0,8).toUpperCase())+'</small><strong>'+money(o.total)+'</strong></div><h3>'+esc(o.stage)+'</h3>'+(ownerView?'<p>Customer · '+esc(o.buyer_email||o.buyer||state.profiles?.[o.purchase?.memberId]||'Guest')+'</p>':'')+'<p>'+o.items.map(i=>esc(i.name)+' × '+i.qty+' · '+esc(i.eta||'')).join(', ')+'</p><p>'+esc(o.method)+' · '+esc(o.destination)+'</p>'+(o.parcels||[]).map(p=>'<p>'+esc(p.courier)+' · '+esc(p.tracking)+' · '+esc(p.status)+'</p>').join('')+(o.tracking_number?'<p>'+esc(o.carrier)+' · '+esc(o.tracking_number)+'</p>':'')+(ownerView&&o.method==='Delivery'&&idx>=0?'<form data-tracking="'+esc(o.id)+'">'+input('Carrier','carrier',o.carrier||'')+input('Tracking number','tracking',o.tracking_number||'')+'<button>Save tracking</button></form>':'')+'<ol>'+o.history.map(e=>'<li>'+esc(e.stage)+' · '+esc(new Date(e.created).toLocaleString('en-SG',{timeZone:'Asia/Singapore'}))+'</li>').join('')+'</ol>'+testReceipt(o,ownerView)+(ownerView&&next?button('Mark '+esc(next),'advance',o.id):'')+'</article>'}).join(''):'<p>No orders yet.</p>'}
+function orderList(ownerView){const visible=sandbox&&!ownerView?orders.filter(o=>!o.purchase?.memberId||o.purchase.memberId===currentMember):orders;return visible.length?visible.map(o=>{const flow=stages(o),idx=flow.indexOf(o.stage),next=idx>=0&&flow[idx+1];return '<article class="card" data-order-id="'+esc(o.id)+'"><div class="row"><small>ORDER '+esc(o.id.slice(0,8).toUpperCase())+'</small><strong>'+money(o.total)+'</strong></div><h3>'+esc(o.stage)+'</h3>'+(ownerView?'<p>Customer · '+esc(o.buyer_email||o.buyer||state.profiles?.[o.purchase?.memberId]||'Guest')+'</p>':'')+'<p>'+o.items.map(i=>esc(i.name)+' × '+i.qty+' · '+esc(i.eta||'')).join(', ')+'</p><p>'+esc(o.method)+' · '+esc(o.destination)+'</p>'+deliveryProgress(o,esc)+(o.tracking_number?'<p>'+esc(o.carrier)+' · '+esc(o.tracking_number)+'</p>':'')+(ownerView&&o.method==='Delivery'&&idx>=0?'<form data-tracking="'+esc(o.id)+'">'+input('Carrier','carrier',o.carrier||'')+input('Tracking number','tracking',o.tracking_number||'')+'<button>Save tracking</button></form>':'')+testReceipt(o,ownerView)+(ownerView&&next?button('Mark '+esc(next),'advance',o.id):'')+'</article>'}).join(''):'<p>No orders yet.</p>'}
 function productForm(p={}){return '<details><summary>'+esc(p.name||'Add a product')+'</summary><form data-product="'+esc(p.id||'')+'">'+input('Product name','name',p.name,'required maxlength="160"')+input('Unit price (SGD)','price',p.price/100||'',(p.id?'':'required ')+'type="number" min=".01" step=".01"')+'<label>Category<select name="category_key"><option value="">Automatic</option>'+productCategories.slice(1).map(([key,label])=>'<option value="'+key+'" '+(p.category_key===key?'selected':'')+'>'+esc(label)+'</option>').join('')+'</select></label>'+input('Estimated arrival','eta',p.eta,'required')+input('Photo URL','photo',p.photo||'','maxlength="1600"')+input(p.id?'Adjust remaining allocation ('+p.available+' currently available)':'Pre-order allocation','adjust',0,'required type="number" step="1"')+'<button>Save product</button></form></details>'}
 function salesSummary(){
  const sold=new Map();
@@ -348,7 +365,7 @@ async function render({memberVerified=false}={}){const sequence=++renderSequence
  if(sandbox)currentMember=(await peekaa('session',{})).id;
  await membership;
  if(sequence!==renderSequence||location.hash!==requestedRoute)return;
- clearTimeout(receiptTimer);sandboxOrders=[];sandboxReadError=false;
+ clearTimeout(receiptTimer);receiptTimer=null;sandboxOrders=[];sandboxReadError=false;
  if(cfg.voucherTest&&peekaaMember&&/^#(bag|test-order|account|orders)/.test(location.hash)){
    try{const r=await fetch('/api/test-voucher',{cache:'no-store'});if(!r.ok)throw Error();sandboxOrders=(await r.json()).orders;}catch{sandboxReadError=true;}
  }
@@ -365,18 +382,17 @@ async function render({memberVerified=false}={}){const sequence=++renderSequence
      persist();
      sessionStorage.removeItem(checkoutKey);
    }else if(placed?.stage==='Awaiting payment'){
-     receiptTimer=setTimeout(render,4000);
+     scheduleTracking(4000);
    }else if(placed?.stage==='Payment expired')sessionStorage.removeItem(checkoutKey);
  }
  $('.account-label').textContent=currentMember||peekaaMember?'My account':'Log In/Sign Up';
  paintMiniBag();
  const route=location.hash.slice(1);
  if(route==='sandbox-owner')return sandboxDashboard();
- main.onclick=main.oninput=main.onchange=null;document.body.classList.toggle('owner-view',route==='owner'&&admin);const markup=route==='bag'?cart():route==='owner'?(admin&&live?null:ownerPage()):cfg.voucherTest&&route.startsWith('test-order/')?null:route==='orders'?'<h1>My orders</h1>'+(live&&!session?btn('Sign in to track orders',live?'store-access':'account'):orderList(false)):route==='store-access'?account():(route==='account'||route==='peekaa-checkout')?memberAccount():route==='wishlist'||route.startsWith('search/')?productList(route):route.startsWith('product/')?productDetail(decodeURIComponent(route.slice(8))):shop();if(markup!==null)patchHTML(main,markup);if(cfg.voucherTest&&route.startsWith('test-order/')){
+ main.onclick=main.oninput=main.onchange=null;document.body.classList.toggle('owner-view',route==='owner'&&admin);const markup=route==='bag'?cart():route==='owner'?(admin&&live?null:ownerPage()):cfg.voucherTest&&route.startsWith('test-order/')?null:route==='orders'?customerOrders():route==='store-access'?account():(route==='account'||route==='peekaa-checkout')?memberAccount():route==='wishlist'||route.startsWith('search/')?productList(route):route.startsWith('product/')?productDetail(decodeURIComponent(route.slice(8))):shop();if(markup!==null)patchHTML(main,markup);if(cfg.voucherTest&&route.startsWith('test-order/')){
    const id=route.slice(11);
    let o=sandboxOrders.find(o=>o.id===id);
-   let proof=returnProof;
-   try{proof??=JSON.parse(sessionStorage.getItem('saqina-receipt'))}catch{}
+   const proof=returnProof||receiptProof(sessionStorage);
    if(!o&&proof?.order===id){
      if(!main.querySelector('[data-order-id]'))patchHTML(main,'<h1>Your order</h1><p>Checking payment…</p>');
      try{
@@ -387,25 +403,26 @@ async function render({memberVerified=false}={}){const sequence=++renderSequence
      }catch{
        if(location.hash==='#'+route){
          patchHTML(main,'<h1>Your order</h1><p>Payment confirmation delayed. Checking again…</p>');
-         receiptTimer=setTimeout(render,4000);
+         scheduleTracking(4000);
        }
        return;
      }
      if(location.hash!=='#'+route)return;
    }
-   patchHTML(main,'<h1>Your order</h1>'+(o?sandboxReceipt(o):!peekaaMember?button('Sign in with Peekaa to view your order','peekaa-shop-login'):'<p>Test order unavailable for this account.</p>')+btn('Return to bag','bag'));
-   if(o?.state==='pending'||(o?.state==='paid'&&!o.peekaa_used_at)||sandboxReadError)receiptTimer=setTimeout(render,4000);
+   patchHTML(main,'<h1>Your order</h1>'+trackingHelp()+(o?sandboxReceipt(o):'<p>This receipt is unavailable or expired. Sign in with the Peekaa account used for the purchase to continue tracking.</p>'+button('Sign in with Peekaa','peekaa-shop-login'))+(!peekaaMember&&o?'<p>Your signed-out receipt is available for 48 hours after purchase. Sign in with Peekaa to track it later.</p>'+button('Sign in with Peekaa','peekaa-shop-login'):'')+btn('View all my orders','orders'));
+   if(o?.state==='pending'||(o?.state==='paid'&&!o.peekaa_used_at)||sandboxReadError)scheduleTracking(4000);
    if(o?.state==='paid'&&sessionStorage.getItem('saqina-test-order')===o.id){delete bag[testItem.id];persist();sessionStorage.removeItem('saqina-test-order');paintMiniBag();}
- }else if(cfg.voucherTest&&['orders','account'].includes(route)&&sandboxOrders.length){main.insertAdjacentHTML('beforeend','<h2>Stripe test orders</h2>'+sandboxOrders.map(sandboxReceipt).join(''));}
+ }else if(cfg.voucherTest&&route==='account'&&sandboxOrders.length){main.insertAdjacentHTML('beforeend','<h2>Stripe test orders</h2>'+sandboxOrders.map(sandboxReceipt).join(''));}
  if(route==='owner'&&admin&&live){if(!main.querySelector('#ow'))main.textContent='Loading workspace…';
  const info=await api('workspace')
  if(sequence===renderSequence&&location.hash==='#owner')workspace(main,{...info,orders,ownerTestOrders,api,render,esc,money,salesSummary,settings:()=>{ownerTab='Settings';return ownerPage().split('</nav>').pop()}})
  }
  if(sandbox&&$('#checkout')&&!$('#destination')?.children.length)$('#checkout').elements.namedItem('method').value=draft.fields.method;fulfil();
  if(sandbox&&route==='account'&&currentMember){const el=$('#wallet-balance');const w=await peekaa('wallet',{});el.textContent='Peekaa wallet · '+w.balance+' '+w.unit;}if(route==='collection')$('#collection')?.scrollIntoView();
- }catch(e){if(sequence!==renderSequence)return;if(main.children.length)message(e.message);else main.textContent=e.message}}
+ if(trackingRoute(location.hash)&&!receiptTimer)scheduleTracking();
+ }catch(e){if(trackingRoute(location.hash))scheduleTracking();if(sequence!==renderSequence)return;if(main.children.length)message(e.message);else main.textContent=e.message}}
 $('#category-menu').innerHTML=[...productCategories,['professional','Professional care']].map(([key,label])=>'<a href="'+(key==='all'?'#beauty':'#category/'+key)+'">'+label+'</a>').join('');
-window.addEventListener('hashchange',()=>{openBag(false);$('.browse-menu').open=false;render()});window.addEventListener('focus',()=>{if(['#orders','#owner'].includes(location.hash)&&!document.activeElement?.closest('form'))render()});
+window.addEventListener('hashchange',()=>{openBag(false);$('.browse-menu').open=false;render()});window.addEventListener('focus',()=>{if((trackingRoute(location.hash)||location.hash==='#owner')&&!document.activeElement?.closest('form'))render()});
 document.addEventListener('input',e=>{if(e.target.id==='inventory-search'){inventorySearch=e.target.value;inventoryPage=0;patchHTML($('#inventory-results'),inventoryTable());return}if(sandbox&&e.target.name==='destination')saveDraft({destination:e.target.value}).catch(err=>message(err.message))});
 document.addEventListener('change',e=>{
  if(e.target.id==='inventory-category'){inventoryCategory=e.target.value;inventoryPage=0;patchHTML($('#inventory-results'),inventoryTable());return}
@@ -434,7 +451,7 @@ if(act==='remove-voucher'){
    $('#test-voucher').outerHTML=testVoucherForm();
    return;
  }
- try{if(act==='retry-wallet'){await render();return}if(act==='retry-sync'){await api('retry-sync',{key:id});await render();return}if(act==='test-bag'){bag[testItem.id]=2;persist();await render();return;}if(act==='peekaa-shop-login'){openPeekaa();return}if(act==='peekaa-shop-logout'){await signOutMember();sessionStorage.removeItem(voucherKey);await render();return}if(act==='handoff'){showMemberDialog(t);return}if(act==='save'){const ids=new Set(savedIds());if(ids.has(id))ids.delete(id);else ids.add(id);localStorage.setItem(savedKey,JSON.stringify([...ids]));if(location.hash==='#wishlist')await render();else{t.setAttribute('aria-pressed',String(ids.has(id)));t.textContent=ids.has(id)?'♥':'♡'}return}if(act==='member-logout')await peekaa('logout',{});if(act==='remove'){delete bag[id];await saveDraft();persist();paintMiniBag();if(location.hash==='#bag')refreshBag();return}if(act==='add'||act==='minus'){const p=state.products.find(p=>p.id===id);bag[id]=Math.min(99,p.catalogOnly?99:p.available,Math.max(0,(bag[id]||0)+(act==='add'?1:-1)));await saveDraft();persist();if(location.hash!=='#bag'){openBag(true);return}const form=$('#checkout');if(items().length){patchHTML(main,cart(),{preserve:['#checkout']});if(form)updateTotal(form.elements.namedItem('method').value);paintMiniBag();return}refreshBag();return}
+ try{if(act==='refresh-tracking'){await render();return}if(act==='retry-wallet'){await render();return}if(act==='retry-sync'){await api('retry-sync',{key:id});await render();return}if(act==='test-bag'){bag[testItem.id]=2;persist();await render();return;}if(act==='peekaa-shop-login'){openPeekaa();return}if(act==='peekaa-shop-logout'){await signOutMember();sessionStorage.removeItem(voucherKey);await render();return}if(act==='handoff'){showMemberDialog(t);return}if(act==='save'){const ids=new Set(savedIds());if(ids.has(id))ids.delete(id);else ids.add(id);localStorage.setItem(savedKey,JSON.stringify([...ids]));if(location.hash==='#wishlist')await render();else{t.setAttribute('aria-pressed',String(ids.has(id)));t.textContent=ids.has(id)?'♥':'♡'}return}if(act==='member-logout')await peekaa('logout',{});if(act==='remove'){delete bag[id];await saveDraft();persist();paintMiniBag();if(location.hash==='#bag')refreshBag();return}if(act==='add'||act==='minus'){const p=state.products.find(p=>p.id===id);bag[id]=Math.min(99,p.catalogOnly?99:p.available,Math.max(0,(bag[id]||0)+(act==='add'?1:-1)));await saveDraft();persist();if(location.hash!=='#bag'){openBag(true);return}const form=$('#checkout');if(items().length){patchHTML(main,cart(),{preserve:['#checkout']});if(form)updateTotal(form.elements.namedItem('method').value);paintMiniBag();return}refreshBag();return}
 if(act==='advance'){const o=orders.find(o=>o.id===id),f=stages(o),stage=f[f.indexOf(o.stage)+1];if(live)await api('advance',{id,stage});else{o.stage=stage;o.history.push({stage,created:new Date()});persist()}message('Order updated')}
 if(act==='alerts'){if(!('PushManager' in window))throw Error('Install the home-screen app to enable alerts on this device.');const sw=await navigator.serviceWorker.ready;const sub=await sw.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(atob(cfg.vapid.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))});await api('subscribe',sub.toJSON());message('Order alerts enabled')}
 if(act==='logout'){const sw=await navigator.serviceWorker.ready;await (await sw.pushManager?.getSubscription())?.unsubscribe();await auth.auth.signOut()}

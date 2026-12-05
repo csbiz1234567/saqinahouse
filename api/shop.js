@@ -1,3 +1,4 @@
+import {customerProgress} from '../server/customer-progress.js';
 import {sandboxOwner,testOrders as readTestOrders} from '../server/sandbox-owner.js';
 import {manage} from '../server/workspace.js';
 import {due} from '../src/fulfilment.js';
@@ -92,8 +93,7 @@ export default async function handler(req,res){
  const orders=await sql`select o.*,coalesce((select jsonb_agg(to_jsonb(e) order by e.id) from saqina.events e where e.order_id=o.id),'[]') as history from saqina.orders o where ${admin} or buyer=${user.id} order by created desc`;
  const testOrders=admin&&env.STRIPE_TEST_SECRET_KEY?await readTestOrders(sql):[];
  const syncQueue=admin?await sql`select event_key,order_id from saqina.peekaa_events where synced_at is null order by occurred_at limit 50`:[];
- if(!admin)for(const o of orders)for(const p of o.parcels){delete p.timeline}
- return res.json({admin,orders,testOrders,syncQueue});
+ return res.json({admin,orders:admin?orders:orders.map(customerProgress),testOrders,syncQueue});
  }
  if(req.method!=='POST')fail('Method unavailable.',405);
  if(action==='subscribe'){
