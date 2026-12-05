@@ -1,8 +1,8 @@
 insert into public.business_programmes(business_id,kind,active,sort) values(:'business','tiers',true,2) on conflict(business_id,kind) do update set active=true;
 insert into public.loyalty_tiers(business_id,name,threshold) values(:'business','Fixture',0) returning id as tier \gset
-insert into public.tier_benefits_v365(business_id,tier_id,label,limit_count,limit_period,benefit_kind,discount_percent,discount_scope)
-values(:'business',:'tier','Demo',1,'month','discount_pct',20,'bill') returning id as benefit \gset
-insert into app.saqina_test_redemptions values('c094a5e1-8b35-4663-b32c-b1afdd25add9',:'member',:'benefit','prior',now());
+insert into public.tier_benefits_v365(id,business_id,tier_id,label,limit_count,limit_period,benefit_kind,discount_percent,discount_scope)
+values('d3a740f9-51e2-4a78-ba30-834e986ba25b',:'business',:'tier','Demo',1,'month','discount_pct',15,'bill') returning id as benefit \gset
+insert into app.saqina_test_redemptions values('c094a5e1-8b35-4663-b32c-b1afdd25add9', :'member','42bcc220-9986-4e21-a29e-bf93be4d07d8','prior',now());
 select ((date_trunc('month',now() at time zone 'Asia/Singapore')+interval '1 month') at time zone 'Asia/Singapore') as expiry \gset
 set local role authenticated;
 select public.saqina_demo_redeem(:'orderid',:'member',:'benefit',:'expiry') as stamp \gset

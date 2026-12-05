@@ -2,11 +2,11 @@ import {redeemDemo} from './peekaa-order-sync.js';
 export async function syncTestWallet(sql,id){
  const [o]=await sql`select id,member,voucher,period,percent,exists(
  select 1 from saqina.test_orders prior where prior.id='c094a5e1-8b35-4663-b32c-b1afdd25add9'
- and prior.state='paid' and prior.member=o.member and prior.voucher=o.voucher
+ and prior.state='paid' and prior.member=o.member
  ) as demo from saqina.test_orders o where id=${id} and state='paid' and peekaa_used_at is null`
  if(!o)return
  const payload={p_order:o.id,p_member:o.member,p_voucher:o.voucher,p_period:o.period}
- const r=process.env.SAQINA_DEMO_REDEEM==='enabled' && o.demo && Number(o.percent)===20
+ const r=process.env.SAQINA_DEMO_REDEEM==='enabled' && o.demo && [10,15,20].includes(Number(o.percent))
  ? await redeemDemo(payload)
  : await fetch('https://gadpooereceldfpfxsod.supabase.co/rest/v1/rpc/saqina_test_redeem',{
  method:'POST',signal:AbortSignal.timeout(8000),

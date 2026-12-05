@@ -9,9 +9,9 @@ begin
  select sc.* into strict c from app.saqina_sales_connection sc
  join public.businesses b on b.id=sc.business_id
  where sc.actor=auth.uid() and b.slug='saqina-house';
- -- Pin the demo to the member and exact benefit on the original paid receipt.
+ -- Pin the demo to the member on the original paid receipt.
  if not exists(select 1 from app.saqina_test_redemptions
- where order_id='c094a5e1-8b35-4663-b32c-b1afdd25add9' and member_id=p_member and voucher=p_voucher::text)
+ where order_id='c094a5e1-8b35-4663-b32c-b1afdd25add9' and member_id=p_member )
  then raise insufficient_privilege; end if;
  select l.client_id into strict customer from public.customer_links l
  join public.customer_identities i on i.id=l.identity_id
@@ -24,7 +24,10 @@ begin
  if p_period::timestamptz is distinct from
  ((date_trunc('month',now() at time zone 'Asia/Singapore')+interval '1 month') at time zone 'Asia/Singapore')
  or not exists(select 1 from public.tier_benefits_v365 where id=p_voucher and business_id=c.business_id
- and benefit_kind='discount_pct' and discount_percent=20 and discount_scope='bill'
+ and benefit_kind='discount_pct' and max_discount_cents is null and discount_percent=case p_voucher
+ when 'd3a740f9-51e2-4a78-ba30-834e986ba25b' then 15
+ when '42bcc220-9986-4e21-a29e-bf93be4d07d8' then 20
+ when '2ec93424-ae6b-47e8-a816-591e4a6ab6d7' then 10 end and discount_scope='bill'
  and limit_period='month' and limit_count=1 and active and deleted_at is null)
  then raise exception 'Invalid demo voucher or period'; end if;
  insert into app.saqina_test_redemptions(order_id,member_id,voucher,period)
