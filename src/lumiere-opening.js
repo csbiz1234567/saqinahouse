@@ -38,8 +38,8 @@ class OilFeature extends HTMLElement {
 
     let frame = 0;
     let visible = false;
-    // Advance the same film 50% faster per pixel of native page scroll.
-    const scrollDistance = 480 / 1.5;
+    // Slow the current 1.5x animation by 30% (70% of its previous speed).
+    const scrollDistance = 480 / (1.5 * 0.7);
     const draw = () => {
       frame = 0;
       const bounds = this.getBoundingClientRect();
