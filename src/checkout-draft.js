@@ -3,7 +3,7 @@ export function checkoutDraft(request){
   const pendingKey='saqina-unsent-checkout';
   const writer=crypto.randomUUID();
   let revision=0, queue=Promise.resolve(), latest=0;
-  let fields={method:'Delivery',destination:'',path:'guest'};
+  let fields={method:'Delivery',destination:'',path:'member'};
   async function write(contents){
     revision=(await request('draft-save',{revision,writer,contents})).revision;
   }

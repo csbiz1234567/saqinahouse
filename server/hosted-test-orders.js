@@ -1,3 +1,4 @@
+import {memberId} from './peekaa-identity.js';
 import {customerProgress} from './customer-progress.js';
 import {eligibleBenefits,voucherTotals,testOilPrice} from '../src/voucher-terms.js';
 import {syncTestWallet} from './test-wallet.js';
@@ -12,14 +13,7 @@ export const stripe=/^(sk|rk|rkcs)_test_/.test(key)?new Stripe(key):null;
 const db=process.env.SHOP_DATABASE_URL;
 const sql=db&&postgres(db,{ssl:{rejectUnauthorized:true,ca:readFileSync(new URL('./supabase-root.crt',import.meta.url),'utf8')},prepare:false,max:2,idle_timeout:10,connect_timeout:8});
 const fail=(message,status=400)=>{throw Object.assign(new Error(message),{status});};
-export async function memberFor(req){
-  const ticket=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('__Host-saqina-member='))?.slice('__Host-saqina-member='.length);
-  if(!ticket)fail('Sign in with Peekaa to continue.',401);
-  const r=await fetch('https://www.peekaa.asia/api/saqina-membership',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'verify',ticket}),signal:AbortSignal.timeout(10000)});
-  if(!r.ok)fail('Please sign in with Peekaa again.',r.status===401?401:503);
-  const {member}=await r.json();if(!member?.id)fail('Membership unavailable.',401);
-  return member;
-}
+export {memberFor} from './peekaa-identity.js';
 export async function listOrders(member,dbClient=sql){
   const pending=await dbClient`select id from saqina.test_orders where member=${member} and state='paid' and peekaa_used_at is null limit 5`;
   await Promise.allSettled(pending.map(o=>syncTestWallet(sql,o.id)));
@@ -68,13 +62,14 @@ export async function checkout(member,body){
 }
 
 // Stripe substitutes this placeholder after checkout. Keep it out of HTTP URLs and logs.
-export const receiptUrl=id=>origin+'/#test-order/'+id+'?receipt={CHECKOUT_SESSION_ID}';
-export async function testReceipt({order,receipt},dbClient=sql){
+export const receiptUrl=id=>origin+'/#test-order/'+id;
+export async function testReceipt({order,receipt},dbClient=sql,member){
+ const owner=memberId(member);
  if(typeof order!=='string'||!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(order)
     ||typeof receipt!=='string'||!/^cs_test_[a-zA-Z0-9]{24,180}$/.test(receipt))fail('Receipt unavailable.',404);
  // Only the verified payment handler can set paid. Never grant account access.
  const [row]=await dbClient`select id,state,qty,subtotal,total,label,peekaa_used_at,fulfilment,timeline,parcels
-  from saqina.test_orders where id=${order} and session_id=${receipt}
+  from saqina.test_orders where id=${order} and session_id=${receipt} and member=${owner}
   and created_at > now()-interval '48 hours'`;
  if(!row)fail('Receipt unavailable.',404);
  return customerProgress(row);

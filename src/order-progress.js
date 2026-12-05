@@ -5,6 +5,3 @@ export function deliveryProgress(order,escape) {
   (order.parcels||[]).map((p,i)=>'<section data-key="parcel-'+i+'"><h4>Parcel '+(i+1)+' · '+escape(p.status)+'</h4><p>'+escape(p.courier)+(p.tracking?' · Tracking reference: '+escape(p.tracking):'')+'</p>'+timeline(p.timeline)+'</section>').join('')+'</section>';
 }
 export const trackingRoute=hash=>hash==='#orders'||hash.startsWith('#test-order/');
-export function receiptProof(storage) {
- try {const proof=JSON.parse(storage.getItem('saqina-receipt'));return /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(proof?.order)&&/^cs_test_[a-zA-Z0-9]{24,180}$/.test(proof?.receipt)?proof:null}catch{return null}
-}
