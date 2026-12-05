@@ -78,3 +78,11 @@ export async function testReceipt({order,receipt},dbClient=sql){
  if(!row)fail('Receipt unavailable.',404);
  return row;
 }
+
+// Demo-only read model. Never post test payments into the merchant's revenue ledger.
+export async function demoSales(dbClient=sql){
+ return dbClient`select id,paid_at,qty,subtotal,total,percent,fulfilment,peekaa_used_at is not null as redeemed
+ from saqina.test_orders where state='paid' and paid_at is not null and session_id like 'cs\\_test\\_%'
+ and member=(select member from saqina.test_orders where id='c094a5e1-8b35-4663-b32c-b1afdd25add9' and state='paid')
+ order by paid_at desc,id`
+}

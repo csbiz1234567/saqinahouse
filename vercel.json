@@ -26,6 +26,10 @@
         "hnd1"
       ]
     },
+    "api/demo-sales.js": {
+      "includeFiles": "server/supabase-root.crt",
+      "regions": ["hnd1"]
+    },
     "api/test-voucher.js": {
       "includeFiles": "server/supabase-root.crt",
       "regions": [
