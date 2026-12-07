@@ -4,7 +4,7 @@ import {applyEvent} from '../server/hosted-test-orders.js'
 
 test('Stripe test event routes only verified paid demo vouchers to Peekaa',async t=>{
  const original=process.env
- process.env={...original,SAQINA_DEMO_REDEEM:'enabled',PEEKAA_SYNC_EMAIL:'fixture@example.test',PEEKAA_SYNC_PASSWORD:'fixture',PEEKAA_WALLET_PUBLIC_KEY:'fixture'}
+ process.env={...original,SAQINA_DEMO_REDEEM:'enabled',PEEKAA_SYNC_EMAIL:'fixture@example.test',PEEKAA_SYNC_PASSWORD:'fixture',PEEKAA_WALLET_PUBLIC_KEY:'fixture',PEEKAA_TEST_WRITER:'writer-fixture'}
  t.after(()=>{process.env=original})
  const order={id:'test',session_id:'session',subtotal:4000,total:3400,state:'pending',demo:true,percent:15,member:'demo',voucher:'offer',period:'month'}
  const event={id:'session',mode:'payment',livemode:false,metadata:{order:'test',shop:'saqina-hosted-test'},status:'complete',currency:'sgd',amount_total:3400,amount_subtotal:4000,total_details:{amount_discount:600},payment_status:'paid'}
@@ -19,7 +19,10 @@ test('Stripe test event routes only verified paid demo vouchers to Peekaa',async
  let offline=true
  t.mock.method(globalThis,'fetch',async(url,options)=>{
   if(url.includes('/auth/'))return Response.json({access_token:'fixture'})
-  calls.push(url.split('/').pop())
+  const name=url.split('/').pop()
+  calls.push(name)
+  assert.equal(options.headers.Authorization,'Bearer fixture')
+  if(name==='saqina_server_test_redeem')assert.equal(options.headers['x-saqina-test-writer'],'writer-fixture')
   assert.deepEqual(JSON.parse(options.body),{p_order:order.id,p_member:order.member,p_voucher:order.voucher,p_period:order.period})
   return offline?new Response(null,{status:503}):Response.json(new Date().toISOString())
  })
@@ -50,5 +53,5 @@ test('Stripe test event routes only verified paid demo vouchers to Peekaa',async
  order.demo=false
  order.synced=false
  await applyEvent(event,db)
- assert.equal(calls.at(-1),'saqina_test_redeem')
+ assert.equal(calls.at(-1),'saqina_server_test_redeem')
 })
