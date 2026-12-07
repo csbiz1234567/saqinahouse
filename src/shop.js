@@ -21,6 +21,8 @@ import {createClient} from '@supabase/supabase-js';
 const $=s=>document.querySelector(s), main=$('#main');
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>'S$'+(n/100).toFixed(2);
+const displayPrice=p=>p.price ?? p.catalogPrice;
+const listedPrice=p=>displayPrice(p)==null?'$-':money(displayPrice(p));
 // The public catalogue needs no session. Start it alongside configuration.
 const landing = ['', '#shop', '#beauty'].includes(location.hash);
 let firstCatalog = landing ? fetch('/api/shop?action=catalog')
@@ -53,7 +55,7 @@ const productUrl=p=>'#product/'+encodeURIComponent(p.id);
 function productDetail(id){
  const p=state.products.find(item=>item.id===id);
  if(!p)return '<h1>Product unavailable</h1>'+btn('Browse beauty products','beauty');
- return `<a href="#beauty">Beauty Products</a><article class="product-detail"><div>${p.photo?'<product-hover><span><img src="'+esc(p.photo)+'" alt="'+esc(p.name)+'"></span></product-hover>':''}</div><div><strong>Saqina House</strong><h1>${esc(p.name)}</h1><p>${esc([p.size,p.variant,p.description].filter(Boolean).join(' · '))}</p><p class="price">${p.catalogOnly?'$-':money(Math.round(p.price*(100-state.settings.discount)/100))}</p>${p.catalogOnly?'<p>'+esc(p.brand)+' · '+esc(p.size)+'</p><p>From the November 2026 collection. Product details and availability are being confirmed.</p>':''}<p>${p.preorder===false?'Ready stock':'Pre-order'} · ${esc(p.eta)} · ${p.available} available</p>${p.catalogOnly?'<p>Coming soon · Retail details pending</p>'+button('Add to bag','add',p.id):p.available?button('Add to bag','add',p.id):'Allocation filled'}${policies()}</div></article>`;
+ return `<a href="#beauty">Beauty Products</a><article class="product-detail"><div>${p.photo?'<product-hover><span><img src="'+esc(p.photo)+'" alt="'+esc(p.name)+'"></span></product-hover>':''}</div><div><strong>Saqina House</strong><h1>${esc(p.name)}</h1><p>${esc([p.size,p.variant,p.description].filter(Boolean).join(' · '))}</p><p class="price">${p.catalogOnly?listedPrice(p):money(Math.round(p.price*(100-state.settings.discount)/100))}</p>${p.catalogOnly?'<p>'+esc(p.brand)+' · '+esc(p.size)+'</p><p>From the November 2026 collection. Product details and availability are being confirmed.</p>':''}<p>${p.preorder===false?'Ready stock':'Pre-order'} · ${esc(p.eta)} · ${p.available} available</p>${p.catalogOnly?'<p>Coming soon · Retail details pending</p>'+button('Add to bag','add',p.id):p.available?button('Add to bag','add',p.id):'Allocation filled'}${policies()}</div></article>`;
 }
 const savedKey=live?'saqina-saved-live':'saqina-saved-preview';
 const savedIds=()=>JSON.parse(localStorage.getItem(savedKey)||'[]');
@@ -63,7 +65,7 @@ function products(list=state.products){
  return '<div class="shelf">'+list.map(p=>`<article class="sku">
  <button type="button" class="save-product" data-act="save" data-id="${esc(p.id)}" aria-label="Save ${esc(p.name)} to Wish List" aria-pressed="${saved.includes(p.id)}">${saved.includes(p.id)?'♥':'♡'}</button><button type="button" class="packshot" data-id="${esc(p.id)}" data-act="add" aria-label="Add ${esc(p.name)} to bag" ${!p.catalogOnly && !p.available ? 'disabled' : ''}>${p.photo?'<product-hover><span><img loading="lazy" src="'+esc(p.id==='sqn-cell-repair'&&p.photo==='/cell-repair-editorial.webp'?'/cell-repair-card.webp':p.photo)+'" alt=""></span></product-hover>':''}</button>${productStepper(p)}
  <strong>${esc(p.brand||'Saqina House')}</strong><h3><a href="${productUrl(p)}">${esc(p.name)}</a></h3>
- <div class="price">${p.catalogOnly?'$-':(discount?'<del>'+money(p.price)+'</del> ':'')+money(Math.round(p.price*(100-discount)/100))+(discount?' <em>('+discount+'% off)</em>':'')}</div>
+ <div class="price">${p.catalogOnly?listedPrice(p):(discount?'<del>'+money(p.price)+'</del> ':'')+money(Math.round(p.price*(100-discount)/100))+(discount?' <em>('+discount+'% off)</em>':'')}</div>
  <small>${p.catalogOnly?esc(p.category)+' · '+esc(p.size):(p.preorder===false?'Ready stock':'Pre-order')+' · '+esc(p.eta)}</small>
  ${p.catalogOnly?'<small>Coming soon</small>'+button('Add to bag','add',p.id):p.available?button('Add to bag','add',p.id):'<small>Allocation filled</small>'}</article>`).join('')+'</div>';
 }
@@ -100,8 +102,8 @@ function paintMiniBag(){
  $('#count').textContent=count;$('#count').hidden=!count;
  patchHTML($('#mini-bag'),'<div class="bag-heading"><strong>Bag</strong><button type="button" data-close aria-label="Close bag">×</button></div>'+
  (count?'<div class="bag-lines">'+lines.map(p=>`<article class="bag-line" data-product-id="${esc(p.id)}">${p.photo?'<img src="'+esc(p.photo)+'" alt="">':'<span></span>'}
- <div><strong>${esc(p.brand||'Saqina House')}</strong><span>${esc(p.name)}</span>${p.price!=null?'<small>'+money(p.price)+' each</small>':''}</div>
- <div class="line-end"><strong>${p.catalogOnly?'$-':money(p.price*bag[p.id])}</strong>${quantityControls(p)}
+ <div><strong>${esc(p.brand||'Saqina House')}</strong><span>${esc(p.name)}</span>${displayPrice(p)!=null?'<small>'+listedPrice(p)+' each</small>':''}</div>
+ <div class="line-end"><strong>${p.catalogOnly?'Coming soon':money(p.price*bag[p.id])}</strong>${quantityControls(p)}
  <button class="remove" data-act="remove" data-id="${esc(p.id)}" aria-label="Remove ${esc(p.name)}"><i aria-hidden="true"></i></button></div></article>`).join('')+'</div>'+
  '<div class="shipping">'+(state.settings.rate?'Delivery · '+money(state.settings.rate):'Free delivery')+'</div><div class="bag-summary"><strong>Subtotal'+(state.settings.discount?' after discount':'')+'</strong><strong>'+(lines.some(p=>p.catalogOnly)?'$-':money(total('Pickup')))+'</strong><a class="view-bag" href="#bag">View Bag</a></div>':'<p class="empty">Your bag is empty.</p>'));
 }
@@ -239,7 +241,7 @@ function cart(){
  return '<h1>Your bag</h1>'+(live&&!customerSignedIn()&&items().length?checkoutGate():'')+(live?'<section class="bag-wallet">'+wallet+'</section>':'')+bagContents();
 }
 function bagContents(){if(cfg.voucherTest&&bag[testItem.id])return sandboxBag();
- if(items().some(p=>p.catalogOnly))return (items().length>1?'<p>Items may ship separately.</p>':'')+items().map(p=>'<div class="card row" data-product-id="'+esc(p.id)+'"><span>'+esc(p.name)+' · '+(p.catalogOnly?'$-':money(p.price))+'</span>'+quantityControls(p)+button('Remove','remove',p.id)+'</div>').join('')+'<p>Items with a pending price are saved here. Remove them to check out other available items.</p>'+btn('Continue shopping','beauty');
+ if(items().some(p=>p.catalogOnly))return (items().length>1?'<p>Items may ship separately.</p>':'')+items().map(p=>'<div class="card row" data-product-id="'+esc(p.id)+'"><span>'+esc(p.name)+' · '+listedPrice(p)+'</span>'+quantityControls(p)+button('Remove','remove',p.id)+'</div>').join('')+'<p>Items marked Coming soon are saved here. Remove them to check out other available items.</p>'+btn('Continue shopping','beauty');
  return (items().length>1?'<p>Items may ship separately.</p>':'')+(!items().length?'<p>Your bag is empty.</p>'+btn('Browse pre-orders','shop')+(cfg.voucherTest?' '+button('Add two sandbox oils','test-bag'):''):items().map(p=>'<div class="card row" data-product-id="'+esc(p.id)+'"><span>'+esc(p.name)+' · '+esc(p.eta)+' · '+money(p.price)+'</span><span>'+button('−','minus',p.id)+' '+bag[p.id]+' '+button('+','add',p.id)+'</span></div>').join('')+policies()+'<form class="panel" id="checkout">'+checkoutChoice()+'<h2>Fulfilment</h2><label>Receive your order<select name="method"><option>Delivery</option>'+(state.settings.pickup?'<option>Pickup</option>':'')+'</select></label><div id="destination"></div><small id="draft-status" role="status"></small><p id="total"></p>'+(live&&!customerSignedIn()?button('Sign in with Peekaa to checkout','peekaa-shop-login'):'<button>'+(live?'Continue to payment':'Place sample pre-order')+'</button>')+'</form>')}
 function fulfil(){const f=$('#checkout');if(!f)return;const m=f.methodChoice?.value||f.elements.namedItem('method').value;patchHTML($('#destination'),m==='Pickup'?'<p>'+esc(state.settings.pickup)+'</p>':(live||sandbox)?input('Delivery address and postal code','destination',sandbox?draft.fields.destination:'','required maxlength="300" autocomplete="street-address"'):'<p>Sample delivery address is used in this preview.</p>');updateTotal(m)}
 function updateTotal(m){$('#total').textContent='Total including '+(m==='Delivery'?money(state.settings.rate)+' delivery':'pickup')+(state.settings.discount?' and '+state.settings.discount+'% discount':'')+' · '+money(total(m))}

@@ -15,3 +15,20 @@ test('inventory edits keep catalogue links, category and display order', () => {
   assert.equal(p.catalogOnly,true);
   assert.equal(managedCatalog([{...edit,price:2000}]).find(p=>p.id===key).catalogOnly,false);
 });
+
+test('SQN catalogue prices survive live inventory rows with pending checkout prices', () => {
+  const oils = [
+    ['sqn-lumiere', 12800],
+    ['sqn-cell-repair', 19800]
+  ];
+  const catalog = managedCatalog(oils.map(([catalog_key]) => ({
+    id: 'inventory-' + catalog_key, catalog_key, price: null, available: 0, visible: true
+  })));
+  for (const [id, price] of oils) {
+    const oil = catalog.find(product => product.id === id);
+    assert.equal(oil.catalogPrice, price);
+    assert.equal(oil.price, null);
+    assert.equal(oil.catalogOnly, true);
+  }
+  assert.equal(catalog.find(product => product.id.startsWith('youxi-')).catalogPrice, undefined);
+});

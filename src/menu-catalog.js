@@ -1,10 +1,10 @@
 // Owner-supplied YOUXI catalogue, November 2026. Supplier prices deliberately excluded.
 const faceOils = [
-  ['sqn-lumiere', 'Lumière Face Oil'],
-  ['sqn-cell-repair', 'Cell Repair Oil']
-].map(([id, name]) => ({
+  ['sqn-lumiere', 'Lumière Face Oil', 12800],
+  ['sqn-cell-repair', 'Cell Repair Oil', 19800]
+].map(([id, name, catalogPrice]) => ({
   id, name, size: '30 ml', brand: 'SQN Beauty Expert', category: 'Face oils',
-  photo: id === 'sqn-cell-repair' ? '/cell-repair-editorial.webp' : '/' + id + '.jpg', price: null, available: 0,
+  photo: id === 'sqn-cell-repair' ? '/cell-repair-editorial.webp' : '/' + id + '.jpg', price: null, catalogPrice, available: 0,
   eta: 'Availability to be confirmed', catalogOnly: true
 }));
 
