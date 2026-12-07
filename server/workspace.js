@@ -1,5 +1,5 @@
 import {randomUUID} from 'node:crypto'
-import {steps,remaining} from '../src/fulfilment.js'
+import {steps,remaining,parcelTrackingUrl} from '../src/fulfilment.js'
 import {productCategories} from '../src/product-categories.js'
 function check(ok,msg='Invalid change. Refresh and try again.'){if(!ok)throw Object.assign(Error(msg),{status:409})}
 export async function manage(sql,b,actor,carrierEvent=null){
@@ -32,6 +32,8 @@ export async function manage(sql,b,actor,carrierEvent=null){
  p.status=next;p.timeline.push(event)
  }else if(next==='Shipped'){
  check(o.method==='Pickup'||(courier.trim()&&tracking.trim()),'Courier and tracking required.')
+ const trackingUrl=parcelTrackingUrl(b.trackingUrl);
+ check(b.trackingUrl===undefined||b.trackingUrl===''||trackingUrl,'Enter a valid HTTPS tracking link.');
  const units={}
  for(const i of remaining(o)){
  const n=b.units?.[i.id]??0
@@ -39,7 +41,7 @@ export async function manage(sql,b,actor,carrierEvent=null){
  if(n){await move(i,-n,-n);units[i.id]=n}
  }
  check(Object.keys(units).length,'Select units to dispatch.')
- o.parcels.push({id:randomUUID(),units,courier,tracking,status:next,timeline:[event]})
+ o.parcels.push({id:randomUUID(),units,courier,tracking,...(trackingUrl?{trackingUrl}:{}),status:next,timeline:[event]})
  }else if(next==='Cancelled'){
  check(!o.parcels.length)
  for(const i of o.items)await move(i,0,-i.qty)

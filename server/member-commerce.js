@@ -1,5 +1,4 @@
 import {randomUUID} from 'node:crypto';
-import {due} from '../src/fulfilment.js';
 import {customerProgress} from './customer-progress.js';
 import {memberFor,memberId,sameOrigin} from './peekaa-identity.js';
 const fail=(message,status=400)=>{throw Object.assign(new Error(message),{status})};
@@ -27,7 +26,7 @@ export async function memberCheckout({sql,stripe,webhookSecret,origin,expirePaym
    const [p]=await tx`update saqina.products set reserved=reserved+${qty} where visible and (id::text=${i.id} or catalog_key=${i.id}) and price is not null and available>=${qty} returning *`;
    if(!p)fail('Availability changed. Refresh your bag.');
    if(items.some(x=>x.id===p.id))fail('Combine duplicate items.');
-   items.push({id:p.id,catalog_key:p.catalog_key,name:p.name,photo:p.photo,size:p.size,variant:p.variant,price:p.price,eta:p.eta,qty,due:due(new Date(),p),shipping:'Items may ship separately'});subtotal+=p.price*qty;
+   items.push({id:p.id,catalog_key:p.catalog_key,name:p.name,photo:p.photo,size:p.size,variant:p.variant,price:p.price,eta:p.eta,qty,leadTime:{min_days:p.min_days,max_days:p.max_days,business:p.business},shipping:'Items may ship separately'});subtotal+=p.price*qty;
   }
   const total=Math.round(subtotal*(100-settings.discount)/100)+(b.method==='Delivery'?settings.rate:0);
   if(total<50)fail('Order total must be at least S$0.50.');

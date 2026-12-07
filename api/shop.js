@@ -2,6 +2,7 @@ import {customerAction} from '../server/member-commerce.js';
 import {customerProgress} from '../server/customer-progress.js';
 import {sandboxOwner,testOrders as readTestOrders} from '../server/sandbox-owner.js';
 import {manage} from '../server/workspace.js';
+import {deliveryWindow} from '../src/fulfilment.js';
 import {syncEvent} from '../server/peekaa-order-sync.js';
 import {productCategories} from '../src/product-categories.js';
 import postgres from 'postgres';
@@ -25,7 +26,7 @@ async function notify(id,title) {
   const rows=await sql`select * from saqina.subscriptions where recipient in (select buyer from saqina.orders where id=${id} union select peekaa_member from saqina.orders where id=${id}) or recipient=${owner}`;
   await Promise.all(rows.map(async r=>{try{await push.sendNotification(r.subscription,JSON.stringify({title,body:'Open Saqina House for order details.'}),{timeout:5000})}catch(e){if([404,410].includes(e.statusCode))await sql`delete from saqina.subscriptions where endpoint=${r.endpoint}`}}));
 }
-async function payment(id,paid,saleEvent){
+async function payment(id,paid,saleEvent,paidAt){
   return sql.begin(async tx=>{
     const [o]=await tx`select * from saqina.orders where id=${id} for update`;
     if(!o || o.stage!=='Awaiting payment')return false;
@@ -36,7 +37,13 @@ async function payment(id,paid,saleEvent){
     const stage=paid?stages[0]:'Payment expired';
     if(!paid)await tx`select set_config('shop.reason',${'Release '+id},true)`;
     if(!paid)for(const i of o.items)await tx`update saqina.products set reserved=reserved-${i.qty} where id=${i.id}`;
-    await tx`update saqina.orders set payment=${paid?'Paid':'Expired'},fulfilment=${paid?'Awaiting stock':'Cancelled'},stage=${stage} where id=${id}`;
+    const items=paid?o.items.map(item=>{
+      if(!item.leadTime)return item;
+      const {leadTime,...details}=item;
+      const delivery=deliveryWindow(paidAt,leadTime);
+      return {...details,delivery,due:delivery?.through??null};
+    }):o.items;
+    await tx`update saqina.orders set payment=${paid?'Paid':'Expired'},fulfilment=${paid?'Awaiting stock':'Cancelled'},stage=${stage},items=${tx.json(items)} where id=${id}`;
     await tx`insert into saqina.events(order_id,stage) values(${id},${stage})`;
     return true;
   });
@@ -57,7 +64,7 @@ export default async function handler(req,res){
    if(s.metadata?.shop==='saqina'&&(paid||['checkout.session.expired','checkout.session.async_payment_failed'].includes(e.type))){
      const order=s.metadata.order;
      const exportSale=paid && e.livemode===true && s.livemode===true;
-     if(await payment(order,paid,exportSale?e:null))await notify(order,paid?stages[0]:'Payment expired');
+     if(await payment(order,paid,exportSale?e:null,new Date(e.created*1000)))await notify(order,paid?stages[0]:'Payment expired');
      if(exportSale)await syncEvent(sql,'sale:'+order);
    }
    if(e.livemode===true && s.livemode===true && ['refund.created','refund.updated'].includes(e.type) && s.status==='succeeded' && s.payment_intent){
@@ -81,7 +88,7 @@ export default async function handler(req,res){
  }
  if(action==='catalog'&&req.method==='GET'){
    const [settings]=await sql`select * from saqina.settings`;
-   return res.json({settings,products:await sql`select id,catalog_key,name,photo,price,available,eta,category_key,size,variant,description,visible,preorder from saqina.products where visible order by name`});
+   return res.json({settings,products:await sql`select id,catalog_key,name,photo,price,available,eta,category_key,size,variant,description,visible,preorder,min_days,max_days,business from saqina.products where visible order by name`});
  }
  const auth=await fetch(url+'/auth/v1/user',{headers:{apikey:env.SUPABASE_PUBLISHABLE_KEY,Authorization:req.headers.authorization||''}});
  if(!auth.ok)fail('Please sign in.',401);

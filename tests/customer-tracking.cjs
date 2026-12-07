@@ -11,8 +11,8 @@ const a='aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',b='bbbbbbbb-bbbb-4bbb-bbbb-bbbbbb
 const orderId='12345678-abcd-4321-aaaa-123456789abc',normalId='87654321-abcd-4321-aaaa-123456789abc';
 const fixture={status:'Packing',expired:false,purchases:0,normalPurchased:false,cancelPopup:false};
 const memberOf=req=>fixture.expired?null:/demo-member=one/.test(req.headers.cookie||'')?a:/demo-member=two/.test(req.headers.cookie||'')?b:null;
-const sample=()=>({id:orderId,state:'paid',qty:1,subtotal:2000,total:1800,label:'Synthetic voucher',peekaa_used_at:'2026-12-05T01:00:00Z',fulfilment:fixture.status,timeline:[{stage:'Packing',at:'2026-12-05T02:00:00Z'},...(fixture.status!=='Packing'?[{stage:fixture.status,at:'2026-12-05T03:00:00Z'}]:[])],parcels:fixture.status==='Shipped'?[{courier:'Synthetic courier',tracking:'TEST123',status:'Shipped',timeline:[{stage:'Shipped',at:'2026-12-05T03:00:00Z'}]}]:[]});
-const normal=()=>({...sample(),id:normalId,created:'2026-07-01T01:00:00Z',stage:fixture.normalPurchased?'Pre-order confirmed':fixture.status,payment:'Paid',method:'Pickup',destination:'Synthetic pickup',items:[{id:'sqn-cell-repair',name:'Synthetic face oil',qty:2,price:2000}],history:sample().timeline.map(e=>({stage:e.stage,created:e.at}))});
+const sample=()=>({id:orderId,state:'paid',qty:1,subtotal:2000,total:1800,label:'Synthetic voucher',peekaa_used_at:'2026-12-05T01:00:00Z',fulfilment:fixture.status,timeline:[{stage:'Packing',at:'2026-12-05T02:00:00Z'},...(fixture.status!=='Packing'?[{stage:fixture.status,at:'2026-12-05T03:00:00Z'}]:[])],parcels:fixture.status==='Shipped'?[{courier:'Synthetic courier',tracking:'TEST123',trackingUrl:'https://courier.example/track/TEST123',status:'Shipped',timeline:[{stage:'Shipped',at:'2026-12-05T03:00:00Z'}]}]:[]});
+const normal=()=>({...sample(),id:normalId,created:'2026-07-01T01:00:00Z',stage:fixture.normalPurchased?'Pre-order confirmed':fixture.status,payment:'Paid',method:'Delivery',destination:'Synthetic delivery',items:[{id:'sqn-cell-repair',name:'Synthetic face oil',qty:2,price:2000,delivery:{from:'2026-12-10T15:59:59Z',through:'2026-12-12T15:59:59Z'}}],history:sample().timeline.map(e=>({stage:e.stage,created:e.at}))});
 const server=http.createServer(async(req,res)=>{
  const url=new URL(req.url,'http://localhost'),member=memberOf(req);
  res.setHeader('Cache-Control','no-store');
@@ -45,7 +45,7 @@ const server=http.createServer(async(req,res)=>{
  if(url.pathname==='/api/shop'){
   const action=url.searchParams.get('action');
   if(action==='config'){json({live:true,voucherTest:true,url:'https://fixture.supabase.co',key:'fixture-public-key',vapid:''});return}
-  if(action==='catalog'){json({settings:{rate:500,pickup:'Synthetic pickup',returns:'Synthetic returns',discount:0},products:[{id:'11111111-1111-4111-8111-111111111111',catalog_key:'sqn-cell-repair',name:'Synthetic face oil',price:2000,available:20,visible:true,eta:'1–3 days',preorder:false}]});return}
+  if(action==='catalog'){json({settings:{rate:500,pickup:'Synthetic pickup',returns:'Synthetic returns',discount:0},products:[{id:'11111111-1111-4111-8111-111111111111',catalog_key:'sqn-cell-repair',name:'Synthetic face oil',price:2000,available:20,visible:true,eta:'1–3 days',min_days:1,max_days:3,business:false,preorder:false}]});return}
   if(action==='customer-orders'){json(member?{orders:member===a?[normal()]:[]}:{error:'Sign in with Peekaa'},member?200:401);return}
   if(action==='checkout'){
    if(!member){json({error:'Sign in with Peekaa before checkout.'},401);return}
@@ -89,7 +89,9 @@ async function run(browser,origin,width){
  await page.evaluate(()=>localStorage.setItem('saqina-bag-live',JSON.stringify({'sqn-cell-repair':2})));
  await page.goto(origin+'/#bag');await page.locator('#peekaa-checkout-gate').waitFor();
  assert.equal(await page.getByRole('button',{name:'Continue to payment',exact:true}).count(),0);
+ assert.match(await page.locator('#checkout-estimates').innerText(),/Estimated delivery/);
  await page.locator('#checkout [name=method]').selectOption('Pickup');
+ assert.ok(!(await page.locator('#checkout-estimates').isVisible()));
  fixture.cancelPopup=true;const cancelledReady=page.waitForEvent('popup');await page.locator('#peekaa-checkout-gate button[data-act=peekaa-shop-login]').click();const cancelled=await cancelledReady;await cancelled.getByRole('heading',{name:'Synthetic cancelled sign-in'}).waitFor();await cancelled.close();fixture.cancelPopup=false;assert.equal(fixture.purchases,0);assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('saqina-bag-live'))['sqn-cell-repair']),2);
  // Real popup bridge, fulfilled locally at the provider's origin; bag and choice survive.
  const [popup]=await Promise.all([page.waitForEvent('popup'),page.locator('#peekaa-checkout-gate button[data-act=peekaa-shop-login]').click()]);
@@ -101,9 +103,11 @@ async function run(browser,origin,width){
  await page.getByRole('button',{name:'Continue to payment',exact:true}).click();
  await page.locator('#customer-orders .delivery-progress').waitFor();assert.equal(fixture.purchases,1);
  assert.equal(await page.evaluate(()=>Object.keys(JSON.parse(localStorage.getItem('saqina-bag-live'))).length),0);
+ assert.match(await page.locator('#customer-orders').innerText(),/Estimated delivery 10 Dec 2026 – 12 Dec 2026/);
  await page.evaluate(()=>window.orderNode=document.querySelector('#customer-orders [data-order-id]'));
  fixture.status='Shipped';
  await page.waitForFunction(()=>document.querySelector('#customer-orders')?.textContent.includes('TEST123'),{},{timeout:22000});
+ assert.equal(await page.locator('#customer-orders').getByRole('link',{name:'Track parcel 1'}).getAttribute('href'),'https://courier.example/track/TEST123');
  assert.ok(await page.evaluate(()=>orderNode===document.querySelector('#customer-orders [data-order-id]')));
  // Expiry hides details and creates no second checkout; re-login recovers history.
  fixture.expired=true;await page.getByRole('button',{name:'Refresh tracking',exact:true}).click();
@@ -118,4 +122,4 @@ async function run(browser,origin,width){
  assert.deepEqual(errors,[]);console.log(width+'px passed: required Peekaa popup sign-in, preserved bag/method, cancelled/expired sign-in recovery, member checkout, automatic tracking, expiry, fresh-device recovery, logout and account isolation.');
 }
 if(process.env.SAQINA_TRACKING_PREVIEW_PORT){server.listen(Number(process.env.SAQINA_TRACKING_PREVIEW_PORT),'127.0.0.1',()=>console.log('Synthetic Peekaa-only preview: http://127.0.0.1:'+server.address().port+'/demo/signed-out'))}
-else (async()=>{await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const origin='http://127.0.0.1:'+server.address().port,browser=await chromium.launch({channel:'chrome'});try{for(const width of [1440,390])await run(browser,origin,width)}finally{await browser.close();await new Promise(resolve=>server.close(resolve))}})().catch(e=>{console.error(e);server.close();process.exitCode=1});
+else (async()=>{await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const origin='http://127.0.0.1:'+server.address().port,browser=await chromium.launch({channel:'chrome'});try{for(const width of [1440,768,390])await run(browser,origin,width)}finally{await browser.close();await new Promise(resolve=>server.close(resolve))}})().catch(e=>{console.error(e);server.close();process.exitCode=1});
