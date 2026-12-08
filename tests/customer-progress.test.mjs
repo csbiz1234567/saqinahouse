@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {deliveryWindow} from '../src/fulfilment.js';
+import {deliveryWindow,productDelivery} from '../src/fulfilment.js';
+import {menuCatalog} from '../src/menu-catalog.js';
+import {memberCheckout} from '../server/member-commerce.js';
 import {customerProgress} from '../server/customer-progress.js';
 import {deliveryProgress,deliveryEstimate} from '../src/order-progress.js';
 import {listOrders,testReceipt} from '../server/hosted-test-orders.js';
@@ -58,4 +60,47 @@ test('parcel links expose only valid HTTPS targets and retain old references',()
  assert.match(html,/Tracking reference: LEGACY/);
  assert.equal((html.match(/href=/g)||[]).length,1);
  assert.ok(!JSON.stringify(order).includes('password'));
+});
+
+test('all PDF products get a calendar-month deadline, and SQN oils get two calendar days',()=>{
+ const products=menuCatalog.filter(p=>p.sourcePage);
+ assert.equal(products.length,63);
+ const staleInventory={eta:'10–14 calendar days',min_days:10,max_days:14,business:false};
+ const payment='2027-01-30T16:30:00Z'; // 31 January in Singapore
+ for(const {id} of products){
+  const {eta,leadTime}=productDelivery({...staleInventory,id:'inventory-row',catalog_key:id});
+  assert.equal(eta,'Within 1 month after payment',id);
+  assert.deepEqual(deliveryWindow(payment,leadTime),{from:null,through:'2027-02-28T15:59:59.999Z'},id);
+ }
+ for(const id of ['sqn-lumiere','sqn-cell-repair']){
+  const {eta,leadTime}=productDelivery({...staleInventory,id});
+  assert.equal(eta,'About 2 days after payment',id);
+  assert.deepEqual(deliveryWindow(payment,leadTime),{from:'2027-02-02T15:59:59.999Z',through:'2027-02-02T15:59:59.999Z'},id);
+ }
+ const custom=productDelivery({...staleInventory,id:'custom-oil'});
+ assert.equal(custom.eta,staleInventory.eta);
+ assert.deepEqual(custom.leadTime,{min_days:10,max_days:14,business:false});
+});
+
+test('checkout snapshots the same estimate shown in the catalogue for mixed bags',async()=>{
+ const products=['sqn-lumiere','youxi-2-1'].map((catalog_key,i)=>({
+  id:'product-'+i,catalog_key,name:catalog_key,price:500,eta:'10–14 calendar days',min_days:10,max_days:14,business:false
+ }));
+ let snapshot;
+ const tx=async (parts,...values)=>{
+  const query=parts.join('');
+  if(query.includes('from saqina.settings'))return [{rate:0,discount:0,returns:'Returns policy'}];
+  if(query.includes('returning *'))return products.filter(p=>p.id===values[1]);
+  if(query.includes('insert into saqina.orders'))snapshot=values[4];
+  return [];
+ };
+ tx.json=value=>value;
+ const stripe={checkout:{sessions:{create:async()=>({url:'https://checkout.stripe.com/fixture'})}}};
+ await memberCheckout({sql:{begin:callback=>callback(tx)},stripe,webhookSecret:'fixture',origin:'https://shop.example'},{
+  id:'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa'
+ },{items:products.map(({id})=>({id,qty:1})),method:'Delivery',destination:'Fixture address',total:1000});
+ assert.deepEqual(snapshot.map(({eta,leadTime})=>({eta,leadTime})),[
+  {eta:'About 2 days after payment',leadTime:{min_days:2,max_days:2,business:false}},
+  {eta:'Within 1 month after payment',leadTime:{months:1}}
+ ]);
 });

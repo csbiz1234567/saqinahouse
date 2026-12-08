@@ -2,7 +2,7 @@ import {customerAction} from '../server/member-commerce.js';
 import {customerProgress} from '../server/customer-progress.js';
 import {sandboxOwner,testOrders as readTestOrders} from '../server/sandbox-owner.js';
 import {manage} from '../server/workspace.js';
-import {deliveryWindow} from '../src/fulfilment.js';
+import {deliveryWindow,productDelivery} from '../src/fulfilment.js';
 import {syncEvent} from '../server/peekaa-order-sync.js';
 import {productCategories} from '../src/product-categories.js';
 import postgres from 'postgres';
@@ -88,7 +88,8 @@ export default async function handler(req,res){
  }
  if(action==='catalog'&&req.method==='GET'){
    const [settings]=await sql`select * from saqina.settings`;
-   return res.json({settings,products:await sql`select id,catalog_key,name,photo,price,available,eta,category_key,size,variant,description,visible,preorder,min_days,max_days,business from saqina.products where visible order by name`});
+   const products=await sql`select id,catalog_key,name,photo,price,available,eta,category_key,size,variant,description,visible,preorder,min_days,max_days,business from saqina.products where visible order by name`;
+   return res.json({settings,products:products.map(product=>({...product,eta:productDelivery(product).eta}))});
  }
  const auth=await fetch(url+'/auth/v1/user',{headers:{apikey:env.SUPABASE_PUBLISHABLE_KEY,Authorization:req.headers.authorization||''}});
  if(!auth.ok)fail('Please sign in.',401);

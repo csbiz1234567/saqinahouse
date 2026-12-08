@@ -3,7 +3,7 @@ const workspaceState=new WeakMap()
 import {tracker} from './tracker.js'
 import {productCategories,categoryOf} from './product-categories.js'
 import {menuCatalog} from './menu-catalog.js'
-import {steps,remaining} from './fulfilment.js'
+import {steps,remaining,productDelivery} from './fulfilment.js'
 let page='Inventory',filter='All products',category='',query='',queue='All'
 const pages=['Overview','Inventory','Orders & delivery','Categories','Activity log','Settings','Sales tracker']
 const cats=productCategories.slice(1),names=Object.fromEntries(cats)
@@ -78,7 +78,7 @@ export function workspace(root,{peekaaSales,products,activity,orders,ownerTestOr
  }
 function table(){
  const a=list()
- patchHTML($('#results'),`<div class="scroll"><table><thead><tr><th><input aria-label="Select all filtered products" type="checkbox" data-all ${a.length&&a.every(p=>chosen.has(p))?'checked':''}></th>${['Product / SKU','Price','On hand','Reserved','Available','Incoming','Delivery ETA','Status',''].map(l=>'<th>'+l+'</th>').join('')}</tr></thead><tbody>${a.map(p=>`<tr data-product-id="${E(p.id)}"><td><input type="checkbox" aria-label="Select ${E(p.name)}" data-pick="${p.id}" ${chosen.has(p)?'checked':''}></td><td><div class="identity">${photo(p)}<div><strong>${cell(p,'name',E(p.name))}</strong><small>${E(p.sku)} · ${cell(p,'cat',E(names[p.cat]))}${p.visible?'':' · Hidden'}</small></div></div></td><td>${cell(p,'price',moneyOf(p))}</td><td>${cell(p,'physical',p.physical)}</td><td>${p.reserved}</td><td><strong>${p.available}</strong></td><td>${cell(p,'incoming',p.incoming)}</td><td>${cell(p,'eta',E(p.eta))}</td><td><span class="pill s${tabs.indexOf(status(p))}">${cell(p,'preorder',status(p))}</span></td><td>${btn('Edit','edit:'+p.id,'link')}${btn('＋','stock:'+p.id,'link')}</td></tr>`).join('')}</tbody></table></div><p class="pad">${a.length} of ${rows.length} products · ${chosen.size} selected</p>`)
+ patchHTML($('#results'),`<div class="scroll"><table><thead><tr><th><input aria-label="Select all filtered products" type="checkbox" data-all ${a.length&&a.every(p=>chosen.has(p))?'checked':''}></th>${['Product / SKU','Price','On hand','Reserved','Available','Incoming','Delivery ETA','Status',''].map(l=>'<th>'+l+'</th>').join('')}</tr></thead><tbody>${a.map(p=>`<tr data-product-id="${E(p.id)}"><td><input type="checkbox" aria-label="Select ${E(p.name)}" data-pick="${p.id}" ${chosen.has(p)?'checked':''}></td><td><div class="identity">${photo(p)}<div><strong>${cell(p,'name',E(p.name))}</strong><small>${E(p.sku)} · ${cell(p,'cat',E(names[p.cat]))}${p.visible?'':' · Hidden'}</small></div></div></td><td>${cell(p,'price',moneyOf(p))}</td><td>${cell(p,'physical',p.physical)}</td><td>${p.reserved}</td><td><strong>${p.available}</strong></td><td>${cell(p,'incoming',p.incoming)}</td><td>${productDelivery(p).fixed?E(productDelivery(p).eta):cell(p,'eta',E(productDelivery(p).eta))}</td><td><span class="pill s${tabs.indexOf(status(p))}">${cell(p,'preorder',status(p))}</span></td><td>${btn('Edit','edit:'+p.id,'link')}${btn('＋','stock:'+p.id,'link')}</td></tr>`).join('')}</tbody></table></div><p class="pad">${a.length} of ${rows.length} products · ${chosen.size} selected</p>`)
  $('[data-do="bulk"]').textContent=chosen.size?'Bulk edit ('+chosen.size+')':'Edit filtered ('+a.length+')'
  }
  const reportFilters=previous?.reportFilters||{}
@@ -135,6 +135,7 @@ function table(){
  ['Selling price',input('Selling price (SGD)','price',x.price?x.price/100:'','number','min=".01" step=".01" '+(bulk?'required':'')),['price']],
  ['Fulfilment',select('Fulfilment type','preorder',[['true','Overseas pre-order'],['false','Ready stock']],String(x.preorder)),['preorder']],
  ['Visibility',select('Store visibility','visible',[['true','Visible'],['false','Hidden']],String(x.visible)),['visible']]]
+ if(a.some(product=>productDelivery(product).fixed))groups.shift()
  const affected='<h4>Products affected</h4>'+a.map(r=>'<p>'+E(r.name)+' · '+E(r.sku)+'</p>').join('')
  const content=bulk?'<div class="note">'+a.length+' products selected. Only checked fields will change. Existing orders keep their promises.</div>':`<div class="note">${photo(x)}<label>Product photo<input type="file" accept="image/jpeg,image/png,image/webp"></label></div>${input('Product name','name',x.name,'text','required')}<div class="pair">${input('SKU','sku',x.sku||'Assigned on save','text','readonly')+input('Size','size',x.size)+input('Variant','variant',x.variant)+input('Low-stock alert at','threshold',x.threshold??5,'number','min="0" required')}</div><label>Product details<textarea name="description">${E(x.description||'')}</textarea></label><div class="note">${x.physical||0} on hand · ${x.reserved||0} reserved · ${x.available||0} available<br>Adjust stock separately to preserve history.</div>`
  let upload

@@ -1,5 +1,5 @@
 import {deliveryProgress,deliveryEstimate,trackingRoute} from './order-progress.js';
-import {deliveryWindow} from './fulfilment.js';
+import {deliveryWindow,productDelivery} from './fulfilment.js';
 import {patchHTML} from './patch-html.js';
 import {currentReward,eligibleBenefits,voucherTotals,testOilPrice} from './voucher-terms.js';
 // Retire bearer receipt links: tracking now requires the purchaser's Peekaa login.
@@ -56,7 +56,7 @@ const productUrl=p=>'#product/'+encodeURIComponent(p.id);
 function productDetail(id){
  const p=state.products.find(item=>item.id===id);
  if(!p)return '<h1>Product unavailable</h1>'+btn('Browse beauty products','beauty');
- return `<a href="#beauty">Beauty Products</a><article class="product-detail"><div>${p.photo?'<product-hover><span><img src="'+esc(p.photo)+'" alt="'+esc(p.name)+'"></span></product-hover>':''}</div><div><strong>Saqina House</strong><h1>${esc(p.name)}</h1><p>${esc([p.size,p.variant,p.description].filter(Boolean).join(' · '))}</p><p class="price">${p.catalogOnly?listedPrice(p):money(Math.round(p.price*(100-state.settings.discount)/100))}</p>${p.catalogOnly?'<p>'+esc(p.brand)+' · '+esc(p.size)+'</p><p>From the November 2026 collection. Product details and availability are being confirmed.</p>':''}<p>${p.preorder===false?'Ready stock':'Pre-order'} · ${esc(p.eta)} · ${p.available} available</p>${p.catalogOnly?'<p>Coming soon · Retail details pending</p>'+button('Add to bag','add',p.id):p.available?button('Add to bag','add',p.id):'Allocation filled'}${policies()}</div></article>`;
+ return `<a href="#beauty">Beauty Products</a><article class="product-detail"><div>${p.photo?'<product-hover><span><img src="'+esc(p.photo)+'" alt="'+esc(p.name)+'"></span></product-hover>':''}</div><div><strong>Saqina House</strong><h1>${esc(p.name)}</h1><p>${esc([p.size,p.variant,p.description].filter(Boolean).join(' · '))}</p><p class="price">${p.catalogOnly?listedPrice(p):money(Math.round(p.price*(100-state.settings.discount)/100))}</p>${p.catalogOnly?'<p>'+esc(p.brand)+' · '+esc(p.size)+'</p><p>From the November 2026 collection. Product details and availability are being confirmed.</p>':''}<p>${p.preorder===false?'Ready stock':'Pre-order'} · ${esc(productDelivery(p).eta)} · ${p.available} available</p>${p.catalogOnly?'<p>Coming soon · Retail details pending</p>'+button('Add to bag','add',p.id):p.available?button('Add to bag','add',p.id):'Allocation filled'}${policies()}</div></article>`;
 }
 const savedKey=live?'saqina-saved-live':'saqina-saved-preview';
 const savedIds=()=>JSON.parse(localStorage.getItem(savedKey)||'[]');
@@ -67,7 +67,8 @@ function products(list=state.products){
  <button type="button" class="save-product" data-act="save" data-id="${esc(p.id)}" aria-label="Save ${esc(p.name)} to Wish List" aria-pressed="${saved.includes(p.id)}">${saved.includes(p.id)?'♥':'♡'}</button><button type="button" class="packshot" data-id="${esc(p.id)}" data-act="add" aria-label="Add ${esc(p.name)} to bag" ${!p.catalogOnly && !p.available ? 'disabled' : ''}>${p.photo?'<product-hover><span><img loading="lazy" src="'+esc(p.id==='sqn-cell-repair'&&p.photo==='/cell-repair-editorial.webp'?'/cell-repair-card.webp':p.photo)+'" alt=""></span></product-hover>':''}</button>${productStepper(p)}
  <strong>${esc(p.brand||'Saqina House')}</strong><h3><a href="${productUrl(p)}">${esc(p.name)}</a></h3>
  <div class="price">${p.catalogOnly?listedPrice(p):(discount?'<del>'+money(p.price)+'</del> ':'')+money(Math.round(p.price*(100-discount)/100))+(discount?' <em>('+discount+'% off)</em>':'')}</div>
- <small>${p.catalogOnly?esc(p.category)+' · '+esc(p.size):(p.preorder===false?'Ready stock':'Pre-order')+' · '+esc(p.eta)}</small>
+ <small>${p.catalogOnly?esc(p.category)+' · '+esc(p.size):(p.preorder===false?'Ready stock':'Pre-order')}</small>
+ <small>${esc(productDelivery(p).eta)}</small>
  ${p.catalogOnly?'<small>Coming soon</small>'+button('Add to bag','add',p.id):p.available?button('Add to bag','add',p.id):'<small>Allocation filled</small>'}</article>`).join('')+'</div>';
 }
 function productList(route){
@@ -242,14 +243,17 @@ function cart(){
  return '<h1>Your bag</h1>'+(live&&!customerSignedIn()&&items().length?checkoutGate():'')+(live?'<section class="bag-wallet">'+wallet+'</section>':'')+bagContents();
 }
 function bagContents(){if(cfg.voucherTest&&bag[testItem.id])return sandboxBag();
- if(items().some(p=>p.catalogOnly))return (items().length>1?'<p>Items may ship separately.</p>':'')+items().map(p=>'<div class="card row" data-product-id="'+esc(p.id)+'"><span>'+esc(p.name)+' · '+listedPrice(p)+'</span>'+quantityControls(p)+button('Remove','remove',p.id)+'</div>').join('')+'<p>Items marked Coming soon are saved here. Remove them to check out other available items.</p>'+btn('Continue shopping','beauty');
- return (items().length>1?'<p>Items may ship separately.</p>':'')+(!items().length?'<p>Your bag is empty.</p>'+btn('Browse pre-orders','shop')+(cfg.voucherTest?' '+button('Add two sandbox oils','test-bag'):''):items().map(p=>'<div class="card row" data-product-id="'+esc(p.id)+'"><span>'+esc(p.name)+' · '+esc(p.eta)+' · '+money(p.price)+'</span><span>'+button('−','minus',p.id)+' '+bag[p.id]+' '+button('+','add',p.id)+'</span></div>').join('')+policies()+'<form class="panel" id="checkout">'+checkoutChoice()+'<h2>Fulfilment</h2><label>Receive your order<select name="method"><option>Delivery</option>'+(state.settings.pickup?'<option>Pickup</option>':'')+'</select></label><div id="destination"></div><small id="draft-status" role="status"></small><ul id="checkout-estimates" aria-label="Delivery estimates" hidden></ul><p id="total"></p>'+(live&&!customerSignedIn()?button('Sign in with Peekaa to checkout','peekaa-shop-login'):'<button>'+(live?'Continue to payment':'Place sample pre-order')+'</button>')+'</form>')}
+ if(items().some(p=>p.catalogOnly))return (items().length>1?'<p>Items may ship separately.</p>':'')+items().map(p=>'<div class="card row" data-product-id="'+esc(p.id)+'"><span>'+esc(p.name)+' · '+listedPrice(p)+' · '+esc(productDelivery(p).eta)+'</span>'+quantityControls(p)+button('Remove','remove',p.id)+'</div>').join('')+'<p>Items marked Coming soon are saved here. Remove them to check out other available items.</p>'+btn('Continue shopping','beauty');
+ return (items().length>1?'<p>Items may ship separately.</p>':'')+(!items().length?'<p>Your bag is empty.</p>'+btn('Browse pre-orders','shop')+(cfg.voucherTest?' '+button('Add two sandbox oils','test-bag'):''):items().map(p=>'<div class="card row" data-product-id="'+esc(p.id)+'"><span>'+esc(p.name)+' · '+esc(productDelivery(p).eta)+' · '+money(p.price)+'</span><span>'+button('−','minus',p.id)+' '+bag[p.id]+' '+button('+','add',p.id)+'</span></div>').join('')+policies()+'<form class="panel" id="checkout">'+checkoutChoice()+'<h2>Fulfilment</h2><label>Receive your order<select name="method"><option>Delivery</option>'+(state.settings.pickup?'<option>Pickup</option>':'')+'</select></label><div id="destination"></div><small id="draft-status" role="status"></small><ul id="checkout-estimates" aria-label="Delivery estimates" hidden></ul><p id="total"></p>'+(live&&!customerSignedIn()?button('Sign in with Peekaa to checkout','peekaa-shop-login'):'<button>'+(live?'Continue to payment':'Place sample pre-order')+'</button>')+'</form>')}
 function fulfil(){const f=$('#checkout');if(!f)return;const m=f.methodChoice?.value||f.elements.namedItem('method').value;patchHTML($('#destination'),m==='Pickup'?'<p>'+esc(state.settings.pickup)+'</p>':(live||sandbox)?input('Delivery address and postal code','destination',sandbox?draft.fields.destination:'','required maxlength="300" autocomplete="street-address"'):'<p>Sample delivery address is used in this preview.</p>');updateTotal(m)}
 function updateTotal(m){
  const estimates=$('#checkout-estimates');
  if(estimates){
   const today=new Date();
-  const rows=live&&m==='Delivery'?items().map(p=>'<li>'+esc(p.name)+' · '+esc(deliveryEstimate(deliveryWindow(today,p))||p.eta||'Delivery estimate pending')+'</li>').join(''):'';
+  const rows=live&&m==='Delivery'?items().map(p=>{
+   const {eta,leadTime}=productDelivery(p);
+   return '<li>'+esc(p.name)+' · '+esc(deliveryEstimate(deliveryWindow(today,leadTime))||eta)+'</li>';
+  }).join(''):'';
   patchHTML(estimates,rows);
   estimates.hidden=!rows;
  }
