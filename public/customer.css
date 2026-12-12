@@ -1,0 +1,95 @@
+/* Customer pages keep the storefront colours and reduce the navigation to shopping essentials. */
+.sh-member :is(.announcement,.service-strip,.header-navigation,#product-search,#mode){display:none}
+.sh-member .header-main{display:flex;justify-content:space-between;min-height:82px;max-width:1050px}
+.sh-member .header-main .brand img{width:84px;height:68px;object-fit:contain}
+.sh-member .header-main .utility nav :is(a,button){min-width:44px;min-height:44px}
+.sh-member .header-main .utility nav{gap:10px}
+.sh-member main{max-width:1010px;padding:0 24px;margin:28px auto 60px}
+.sh-client{--ink:#3b261f;--muted:#705d55;--line:#e9dcd1;--rose:#854938;--green:#295c49;color:var(--ink);font:400 16px/1.45 'Source Sans',sans-serif;overflow-wrap:anywhere}
+.sh-client *{letter-spacing:normal}
+.sh-client :is(h1,h2,h3,p,ul,ol){margin:0}
+.sh-client h1{font:normal clamp(36px,5vw,52px)/1.1 Georgia,serif;letter-spacing:-.045em}
+.sh-client h2{display:flex;gap:10px;align-items:center;font:600 24px/1.25 'Source Sans',sans-serif}
+.sh-client :is(a,button,summary){min-height:44px;display:inline-flex;gap:9px;align-items:center;font:600 16px/1.3 'Source Sans',sans-serif;cursor:pointer}
+.sh-client :is(button,.btn){background:var(--rose);color:white;padding:14px 22px;border-radius:9px}
+.sh-client a{color:var(--rose);text-decoration:underline;text-underline-offset:4px}
+.sh-client svg{flex:none}
+.sh-client .sh-text,.sh-client .sh-back{color:var(--rose);background:transparent;padding:0;text-decoration:none;border:0}
+.sh-client :is(.sh-text,a):hover{text-decoration:underline;text-underline-offset:4px}
+.sh-client :is(a,summary,button):focus-visible{outline:3px solid var(--green);outline-offset:3px}
+.sh-client :is(small,.sh-note){display:block;color:var(--muted);font-size:15px;font-weight:400;margin-top:4px}
+.sh-welcome,.sh-invite{border-radius:22px;background:linear-gradient(90deg,#f6e5d3 24%,#f6e5d3ee 42%,transparent 72%),url('/cell-repair-editorial.webp') right 50% / 62% auto no-repeat,#f6e5d3}
+.sh-welcome{padding:40px;min-height:218px}
+.sh-kicker{display:block;font-size:13px;font-weight:700;color:#704536;letter-spacing:.14em;text-transform:uppercase;margin-bottom:12px}
+.sh-welcome h1{max-width:60%;margin-bottom:10px}
+.sh-invite{padding:50px 40px;max-width:980px;margin:48px auto;background-size:auto,auto 100%,auto;background-position:center,145% center,center}
+.sh-invite>div{max-width:52%}
+.sh-invite p{margin:16px 0;max-width:36ch}
+.sh-columns{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin:24px 0 10px}
+.sh-columns>*,.sh-order,.sh-empty{border:1px solid var(--line);background:#fff;border-radius:18px}
+.sh-columns nav{align-items:stretch;gap:0;padding:0 24px;display:flex;flex-direction:column}
+.sh-columns nav a{display:grid;grid-template-columns:auto 1fr auto;gap:16px;flex:1;align-items:center;text-decoration:none;color:var(--ink);padding:20px 0;font-size:19px}
+.sh-columns nav a+a{border-top:1px solid var(--line)}
+.sh-columns nav svg,.sh-rewards svg{color:var(--rose)}
+.sh-rewards{padding:26px}
+.sh-rewards h2{margin-bottom:14px}
+.sh-rewards .sh-balance{font:normal 34px Georgia,serif;color:var(--rose);margin:14px 0 22px}
+.sh-rewards .wallet-items{padding:0;list-style:none}
+.sh-rewards .wallet-items li{padding:14px 16px;border-radius:10px;background:#fbf2eb;border-left:3px solid #ad6c54;margin-top:10px}
+.sh-client:has(.sh-order),.sh-client:has(#customer-orders){max-width:790px;margin:auto}
+.sh-top,.sh-order header,.sh-track,.sh-history li{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.sh-top{margin:6px 0 24px}
+.sh-order{margin-bottom:20px;overflow:hidden;padding:0 26px}
+.sh-order header{background:none;border:0;position:static;color:var(--muted);font-size:15px;padding:18px 0;border-bottom:1px solid var(--line)}
+.sh-order header strong{font-size:19px;color:var(--ink);white-space:nowrap}
+.sh-order .delivery-progress{margin:0;padding:20px 0 12px;border:0;color:var(--green)}
+.sh-order h2 svg{background:#e6f2ea;color:var(--green);width:38px;height:38px;padding:8px;border-radius:50%}
+.sh-order .delivery-progress p{color:var(--muted);margin:3px 0 6px 48px}
+.sh-client .sh-steps{list-style:none;display:flex;padding:0;margin:20px 0 8px}
+.sh-steps li{position:relative;flex:1;display:flex;align-items:center;flex-direction:column;gap:6px;color:var(--muted);font-size:14px}
+.sh-steps li+li:before{content:"";position:absolute;right:50%;top:11px;height:2px;width:100%;background:#e4dcd6}
+.sh-steps span{position:relative;display:grid;place-items:center;background:white;border:2px solid #d4c6be;border-radius:50%;width:24px;height:24px;z-index:1}
+.sh-steps .reached{color:var(--green);font-weight:600}
+.sh-steps .reached span,.sh-steps .reached:before{color:white;background:var(--green);border-color:var(--green)}
+.sh-steps [aria-current] span{box-shadow:0 0 0 4px #e6f2ea}
+.sh-steps svg{width:16px;height:16px;stroke-width:2.7}
+.sh-item{display:flex;align-items:center;gap:16px;padding:12px 0}
+.sh-item img,.sh-item>svg{object-fit:cover;background:#faf2eb;border-radius:10px;width:66px;height:66px}
+.sh-item>svg{padding:18px}
+.sh-item strong{font-size:18px;font-weight:600}
+.sh-track{flex-wrap:wrap;gap:4px 12px;margin:6px 0 14px;font-size:15px;color:var(--muted)}
+.sh-track a{background:var(--rose);color:white;border-radius:9px;padding:10px 18px;text-decoration:none;justify-content:center}
+.sh-order details{border:0;border-radius:0;border-top:1px solid var(--line);margin:8px 0 0;padding:0;background:none}
+.sh-order summary{width:100%;justify-content:space-between;padding:15px 0;color:var(--rose)}
+.sh-order summary::-webkit-details-marker{display:none}
+.sh-order summary:after{content:"+";font-size:22px}
+.sh-order details[open] summary:after{content:"−"}
+.sh-detail{padding-bottom:18px;color:var(--muted)}
+.sh-detail h3{font-size:18px;margin:18px 0 4px;color:var(--ink)}
+.sh-history{list-style:none;padding:0}
+.sh-history li{padding:8px 0}
+.sh-history time{white-space:nowrap;font-size:14px}
+.sh-empty{text-align:center;padding:48px 18px}
+.sh-empty>svg{color:var(--rose);width:42px;height:42px}
+.sh-empty h2{justify-content:center;margin:12px 0}
+.sh-empty p{margin-bottom:18px}
+@media(max-width:700px){
+ .sh-member main{padding:0 16px;margin:16px auto 40px}
+ .sh-member .header-main .utility nav{gap:5px}
+ .sh-columns{grid-template-columns:1fr;gap:14px;margin-top:14px}
+ .sh-welcome,.sh-rewards{padding:20px}
+ .sh-welcome{min-height:170px;background-size:auto,auto 100%,auto;background-position:center,165% center,center}
+ .sh-welcome h1{max-width:70%;font-size:32px}
+ .sh-invite{margin:0 auto;padding:190px 22px 24px;background:linear-gradient(0deg,#f6e5d3 0%,#f6e5d3 57%,transparent 75%),url('/cell-repair-editorial.webp') center top / auto 215px no-repeat,#f6e5d3}
+ .sh-invite>div{max-width:100%}
+ .sh-invite button{width:100%;justify-content:center}
+ .sh-order{padding:0 16px}
+ .sh-order header{font-size:14px;flex-wrap:wrap;gap:4px 8px;padding:14px 0}
+ .sh-order header strong{font-size:17px}
+ .sh-order .delivery-progress p{margin:8px 0}
+ .sh-steps li{font-size:12px}
+ .sh-track a{width:100%;margin-top:6px}
+ .sh-item{gap:12px}
+ .sh-item strong{font-size:16px}
+ .sh-top{margin-bottom:16px}
+}
