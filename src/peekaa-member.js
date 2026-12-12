@@ -1,5 +1,7 @@
 const provider='https://www.peekaa.asia';
+const canonical=location.origin==='https://saqinahouse.com';
 let popup, state, timer, pending;
+const timeout=()=>AbortSignal.timeout(20000);
 let revision=0;
 export let member=null;
 export let verified=false;
@@ -7,7 +9,7 @@ export function invalidateMember(){revision++;member=null;verified=false}
 export async function readMember() {
   const request=++revision;
   try {
-    const r=await fetch('/api/member',{cache:'no-store'});
+    const r=await fetch('/api/member',{cache:'no-store',signal:timeout()});
     if(!r.ok) throw Error();
     const data=await r.json();
     if(request===revision){member=data.member;verified=Boolean(member)}
@@ -32,27 +34,31 @@ function feedback(text,retry=false){
     note=document.createElement('div');
     note.id='peekaa-feedback';
     note.setAttribute('role','status');
-    const trigger=document.querySelector('[data-act="peekaa-shop-login"]') || document.querySelector('.utility');
-    trigger.after(note);
+    document.querySelector('.store-header').after(note);
   }
   note.textContent=text;
   if(retry){
     const button=document.createElement('button');
     button.type='button';
-    button.textContent='Reopen sign-in';
+    button.textContent=canonical?'Continue in this tab':'Reopen sign-in';
     button.onclick=()=>{
       if(pending)return;
       popup?.close();
       reset();
-      openPeekaa();
+      openPeekaa(canonical);
     };
-    note.append(' ',button);
+    const dismiss=document.createElement('button');
+    dismiss.type='button';
+    dismiss.textContent='Dismiss';
+    dismiss.onclick=()=>note.remove();
+    note.append(' ',button,dismiss);
   }
 }
 const attemptKey='saqina-login-attempt';
 const hex=bytes=>Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
 async function sameTab(url){
   pending=true;
+  feedback('Opening Peekaa…');
   try{
     const verifier=hex(crypto.getRandomValues(new Uint8Array(32)));
     const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier));
@@ -67,7 +73,7 @@ async function sameTab(url){
 window.addEventListener('pageshow',event=>{
   if(event.persisted && !popup){
     reset();
-    if(verified)location.reload();
+    location.reload();
   }
 });
 export async function finishReturn(){
@@ -76,16 +82,20 @@ export async function finishReturn(){
   history.replaceState(null,'',location.pathname);
   try{
     const attempt=JSON.parse(sessionStorage.getItem(attemptKey));
-    if(!attempt || attempt.state!==returned || attempt.until<Date.now())return false;
+    if(!attempt || attempt.state!==returned)return false;
     sessionStorage.removeItem(attemptKey);
     if(attempt.route?.startsWith('#'))history.replaceState(null,'',attempt.route);
-    if(!code || code==='error')return false;
-    const r=await fetch('/api/member',{method:'POST',headers:{'Content-Type':'application/json'},
+    if(attempt.until<Date.now() || !code || code==='error')return false;
+    document.querySelector('#main').textContent='Confirming your Peekaa sign-in…';
+    const r=await fetch('/api/member',{method:'POST',signal:timeout(),headers:{'Content-Type':'application/json'},
       body:JSON.stringify({code,verifier:attempt.verifier})});
-    return r.ok && Boolean((await r.json()).member?.id);
+    return r.ok && ((await r.json()).member?.id || false);
   }catch{return false;}
 }
-export function openPeekaa(){
+export function returnProblem(){
+  feedback('We couldn’t confirm your sign-in. Your bag is saved.',true);
+}
+export function openPeekaa(inThisTab=false){
   if(pending)return;
   if(popup && !popup.closed){
     popup.focus();
@@ -97,8 +107,8 @@ export function openPeekaa(){
   const url=new URL('/index.html',provider);
   url.searchParams.set('saqina_handoff',state);
   url.hash='/customer/login';
-  const canonical=location.origin==='https://saqinahouse.com';
-  if(canonical && matchMedia('(pointer: coarse)').matches)return sameTab(url);
+  // Tablets with a mouse can report a fine primary pointer even in mobile Safari.
+  if(canonical && (inThisTab || navigator.maxTouchPoints>0 || matchMedia('(pointer: coarse)').matches))return sameTab(url);
   const left=Math.round(screenX+(outerWidth-520)/2);
   const top=Math.max(0,Math.round(screenY+(outerHeight-760)/2));
   popup=window.open(url.href,'_blank',`popup,width=520,height=760,left=${left},top=${top}`);
@@ -110,7 +120,13 @@ export function openPeekaa(){
   }
   popup.focus();
   feedback('Opening Peekaa…',true);
-  timer=setInterval(()=>{if(popup?.closed && !pending)reset()},500);
+  const expires=Date.now()+15*60000;
+  timer=setInterval(()=>{
+    if(!pending && (popup?.closed || Date.now()>expires)){
+      reset();
+      returnProblem();
+    }
+  },500);
 }
 window.addEventListener('message',async e=>{
   if(!popup || e.source!==popup || e.origin!==provider || !state || e.data?.state!==state)return;
@@ -124,20 +140,23 @@ window.addEventListener('message',async e=>{
   pending=true;
   feedback('Confirming sign-in…');
   try{
-    const r=await fetch('/api/member',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:e.data.token})});
+    const r=await fetch('/api/member',{method:'POST',signal:timeout(),headers:{'Content-Type':'application/json'},body:JSON.stringify({token:e.data.token})});
     const data=await r.json();
     if(!r.ok || !data.member)throw Error(data.error||'Your sign-in expired. Try again.');
     if(state!==attempt)return;
-    revision++;
-    member=data.member;verified=true;
+    // Confirm the shop session survived the cookie round trip before closing Peekaa.
+    await readMember();
+    if(state!==attempt)return;
+    if(!verified || member?.id!==data.member.id){invalidateMember();throw Error('Session unavailable');}
     if(!win.closed)win.postMessage({type:'saqina-shop-accepted',state},provider);
     reset();win.close();window.focus();
     dispatchEvent(new Event('peekaa-member-returned'));
-  }catch(err){
+  }catch{
     if(state!==attempt)return;
-    pending=false;
-    if(win.closed)reset();
-    else win.postMessage({type:'saqina-shop-retry',state:attempt},provider);
-    feedback(err.message,true);
+    // An automatic retry loop can strand customers in the provider window.
+    reset();
+    win.close();
+    window.focus();
+    returnProblem();
   }
 });

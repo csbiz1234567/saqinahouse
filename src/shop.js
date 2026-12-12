@@ -11,7 +11,7 @@ function captureReceipt(){
 captureReceipt();
 const voucherKey='saqina-applied-test-voucher';
 import {workspace} from './owner.js';
-import {member as peekaaMember, verified as peekaaVerified, invalidateMember, finishReturn, readMember, openPeekaa, signOutMember} from './peekaa-member.js';
+import {member as peekaaMember, verified as peekaaVerified, invalidateMember, finishReturn, returnProblem, readMember, openPeekaa, signOutMember} from './peekaa-member.js';
 import './product-hover.js';
 import { opening, warmFilm } from './lumiere-opening.js';
 import {productCategories, categoryOf, matchesCategory} from './product-categories.js';
@@ -443,7 +443,7 @@ document.addEventListener('change',e=>{
 });
 window.addEventListener('peekaa-member-returned',()=>{
  paintAccount();
- if(location.hash==='#account'&&items().length)location.hash='bag';else render({memberVerified:true});
+ render({memberVerified:true});
  message('Signed in with Peekaa');
 });
 document.addEventListener('click',async e=>{
@@ -523,4 +523,7 @@ const stage='Pre-order confirmed';state.orders.unshift({purchase,id:order,total:
 await render()}catch(e){message(e.message);if(e.status===401&&live)await render()}finally{submit.disabled=false}});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js');
 await render();
-if(returned!==null)message(returned && customerSignedIn()?'Signed in with Peekaa':'Sign-in could not be confirmed. Please sign in again.');
+if(returned!==null){
+ if(customerSignedIn() && returned===peekaaMember.id)message('Signed in with Peekaa');
+ else returnProblem();
+}

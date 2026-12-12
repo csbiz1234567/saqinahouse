@@ -157,7 +157,9 @@ body{background:var(--rose-paper);color:#322420}
 .wallet-items{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:10px;list-style:none;padding:0}
 .wallet-items li{padding:12px 15px;background:#f5e7dd;border-radius:6px;overflow-wrap:anywhere}
 .wallet-items small,#peekaa-feedback{display:block;margin-top:6px;color:#674239}
-#peekaa-feedback button{margin:4px;font-size:.9rem}
+#peekaa-feedback{position:fixed;inset:auto 12px calc(16px + env(safe-area-inset-bottom));margin:auto;max-width:480px;padding:14px 16px;background:#fffaf6;color:#482a23;border:1px solid #d7b8a3;border-radius:12px;box-shadow:0 6px 22px #45251926;text-align:center;z-index:100}
+#peekaa-feedback button{margin:4px;font-size:.9rem;min-height:44px}
+#peekaa-feedback button:last-child{background:transparent;color:#674239;text-decoration:underline}
 
 .header-main .utility nav a .account-label {
   display:block;max-width:min(24vw,132px);overflow:hidden;text-overflow:ellipsis;
