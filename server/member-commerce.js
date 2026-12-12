@@ -46,7 +46,7 @@ export async function customerAction(req,res,options){
  if(!['customer-orders','customer-subscribe','checkout'].includes(action))return false;
  if(req.method!==(action==='customer-orders'?'GET':'POST'))fail('Method unavailable.',405);
  if(req.method==='POST')sameOrigin(req);
- const member=await verifyMember(req);const id=memberId(member);
+ const member=await verifyMember(req,{identityOnly:true});const id=memberId(member);
  if(!sql)fail('Shop connection pending.',503);
  if(action==='customer-orders')res.json({orders:await memberOrders(sql,member)});
  else if(action==='checkout')res.json(await memberCheckout(options,member,body));

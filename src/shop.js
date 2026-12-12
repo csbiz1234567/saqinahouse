@@ -1,4 +1,4 @@
-import {orderCard,accountView,ordersView,signInView} from './customer-view.js';
+import {memberPanel,orderCard,accountView,ordersView,signInView} from './customer-view.js';
 import {deliveryProgress,deliveryEstimate,trackingRoute} from './order-progress.js';
 import {deliveryWindow,productDelivery} from './fulfilment.js';
 import {patchHTML} from './patch-html.js';
@@ -12,7 +12,7 @@ function captureReceipt(){
 captureReceipt();
 const voucherKey='saqina-applied-test-voucher';
 import {workspace} from './owner.js';
-import {member as peekaaMember, verified as peekaaVerified, invalidateMember, finishReturn, returnProblem, readMember, openPeekaa, signOutMember} from './peekaa-member.js';
+import {member as peekaaMember, verified as peekaaVerified, invalidateMember, loadRewards, finishReturn, returnProblem, readMember, openPeekaa, signOutMember} from './peekaa-member.js';
 import './product-hover.js';
 import { opening, warmFilm } from './lumiere-opening.js';
 import {productCategories, categoryOf, matchesCategory} from './product-categories.js';
@@ -29,14 +29,16 @@ const listedPrice=p=>displayPrice(p)==null?'Price pending':money(displayPrice(p)
 // A shared sign-in link always starts a fresh challenge on the shop origin.
 const sharedSignIn=location.hash==='#saqina-sign-in';
 if(sharedSignIn)history.replaceState(null,'','/#account');
-const returned=await finishReturn();
+const configRequest=fetch('/api/shop?action=config').then(r=>r.json());
+const returnRequest=finishReturn();
 const landing = ['', '#shop', '#beauty'].includes(location.hash);
-let firstCatalog = landing ? fetch('/api/shop?action=catalog')
+let firstCatalog = !sharedSignIn && (landing || location.hash==='#account' || location.hash==='#orders') ? fetch('/api/shop?action=catalog')
   .then(response => response.ok ? response.json() : null)
   .catch(() => null) : null;
-let firstMember = landing ? readMember() : null;
+const returned=await returnRequest;
+let firstMember = sharedSignIn||returned ? readMember(true) : landing ? readMember() : null;
 if (landing) warmFilm();
-const demoKey='saqina-preview-v1', cfg=await fetch('/api/shop?action=config').then(r=>r.json());
+const demoKey='saqina-preview-v1', cfg=await configRequest;
 const sandbox=cfg.localCheckout===true && !cfg.live;
 const live=cfg.live, auth=live?createClient(cfg.url,cfg.key):null;
 const seed={settings:{rate:500,pickup:'Sample pickup point, Singapore',returns:'Sample policy. Request a return from the shop owner before bringing an item back.',promo:'',discount:0},products:[
@@ -302,12 +304,13 @@ function ownerPage(){
  return heading+(ownerTab==='Inventory'?inventory():ownerTab==='Sales & orders'?salesSummary()+'<h2>Orders</h2>'+orderList(true):'<h2>Shop settings</h2><form id="settings" class="panel">'+input('Delivery rate (SGD)','rate',s.rate/100,'required type="number" step=".01" min="0"')+input('Pickup address and instructions','pickup',s.pickup)+'<label>Returns policy<textarea name="returns" required>'+esc(s.returns)+'</textarea></label>'+input('Promotion title','promo',s.promo)+input('Storewide discount (%)','discount',s.discount,'required type="number" min="0" max="99"')+'<button>Save settings</button></form>');
 }
 function walletSummary(wallet,profile=false){
+ if(wallet?.loading)return '<p role="status">Loading your rewards…</p>';
  if(!wallet||wallet.unavailable)return '<p>Peekaa wallet temporarily unavailable.</p>'+button('Retry wallet','retry-wallet');
  if(!wallet.joined)return '<p>Join the Saqina House programme in Peekaa to see your rewards here.</p><a href="https://www.peekaa.asia/#/b/saqina-house">View Saqina House on Peekaa</a>';
  const rewards=(wallet.rewards||[]).filter(currentReward);
  const benefits=(wallet.benefits||[]).filter(item=>item.available && currentReward(item));
  const available=[...rewards,...benefits];
- const balance=wallet.balance==null?'Balance unavailable':wallet.balance+' '+(wallet.unit||'points');
+ const balance=wallet.balance==null?'Balance unavailable':Number(wallet.balance).toLocaleString('en-SG')+' '+(wallet.unit||'points');
  const rows=available.map(item=>{
    const expiry=item.expires?new Date(item.expires).toLocaleDateString('en-SG',{timeZone:'Asia/Singapore',day:'numeric',month:'short',year:'numeric'}):'';
    const discount=item.percent && !item.label?.includes(item.percent+'%')?' · '+item.percent+'% off':'';
@@ -316,17 +319,72 @@ function walletSummary(wallet,profile=false){
  return (profile?'<p class="sh-balance">'+esc(balance)+'</p>':'<h2>Vouchers and rewards</h2><p>'+esc(balance)+'</p>')+
    (rows.length?'<ul class="wallet-items">'+rows.join('')+'</ul>':'<p>No vouchers or rewards are currently available.</p>');
 }
+const accountTrigger=$('.utility a[href="#account"]');
+const panel=document.createElement('section');
+panel.id='member-panel';
+panel.setAttribute('aria-label','Membership');
+panel.hidden=true;
+$('.utility nav').after(panel);
+let panelOwner=null;
+function togglePanel(open,restore=false){
+ panel.hidden=!open;
+ if(panelOwner)accountTrigger.setAttribute('aria-expanded',String(open));
+ if(restore)accountTrigger.focus({preventScroll:true});
+}
+function paintMenu(signed){
+ if(!live||!signed){
+   togglePanel(false);
+   panelOwner=null;
+   panel.replaceChildren();
+   for(const key of ['aria-controls','aria-expanded','role'])accountTrigger.removeAttribute(key);
+   return;
+ }
+ if(panelOwner!==peekaaMember.id)togglePanel(false);
+ panelOwner=peekaaMember.id;
+ accountTrigger.setAttribute('role','button');
+ accountTrigger.setAttribute('aria-controls',panel.id);
+ accountTrigger.setAttribute('aria-expanded',String(!panel.hidden));
+ patchHTML(panel,memberPanel(peekaaMember));
+}
+accountTrigger.addEventListener('click',e=>{
+ if(!live||!customerSignedIn())return;
+ e.preventDefault();
+ openBag(false);
+ $('.browse-menu').open=false;
+ togglePanel(panel.hidden);
+ if(!panel.hidden&&e.detail===0)panel.querySelector('a,button')?.focus({preventScroll:true});
+});
+accountTrigger.addEventListener('keydown',e=>{
+ if(!panelOwner || ![' ','ArrowDown'].includes(e.key))return;
+ e.preventDefault();
+ if(panel.hidden)accountTrigger.click();
+ else if(e.key===' ')togglePanel(false,true);
+ else panel.querySelector('a,button')?.focus();
+});
+document.addEventListener('keydown',e=>{
+ if(!panel.hidden&&e.key==='Escape'){e.preventDefault();togglePanel(false,true)}
+});
+function outsidePanel(e){
+ if(!panel.hidden&&!accountTrigger.contains(e.target)&&!panel.contains(e.target))togglePanel(false);
+}
+document.addEventListener('focusin',outsidePanel);
+document.addEventListener('click',outsidePanel);
+panel.addEventListener('click',e=>{
+ if(e.target.closest('a,[data-act="peekaa-shop-logout"]'))togglePanel(false,true);
+});
+window.addEventListener('hashchange',()=>togglePanel(false));
 function paintAccount(){
  const label=$('.account-label'), link=label.closest('a');
  const signed=customerSignedIn(), wallet=signed && peekaaMember?.wallet;
  const name=signed ? peekaaMember?.name?.trim().split(/\s+/)[0] || 'My account' : 'Sign in';
- const points=wallet?.joined && !wallet.unavailable && wallet.balance!=null ? wallet.balance+' '+(wallet.unit||'points') : '';
+ const points=wallet?.joined && !wallet.unavailable && wallet.balance!=null ? Number(wallet.balance).toLocaleString('en-SG')+' '+(wallet.unit||'points') : '';
  label.textContent=name;
  if(points){
    const balance=document.createElement('small');
    balance.textContent=points;
    label.append(balance);
  }
+ paintMenu(signed);
  link.setAttribute('aria-label',signed?['My account',name,points].filter(Boolean).join(', '):'Sign in');
 }
 function memberAccount(){
@@ -375,6 +433,11 @@ async function render({memberVerified=false}={}){const sequence=++renderSequence
  const initial = firstCatalog;
  firstCatalog = null;
  const membership = live && !memberVerified ? firstMember ?? readMember() : null;
+ if(live&&membership)membership.then(()=>{
+   if(sequence!==renderSequence||location.hash!==requestedRoute)return;
+   loadRewards();
+   paintAccount();
+ });
  firstMember = null;
  const nextSession=auth?(await auth.auth.getSession()).data.session:null;
  if(sequence!==renderSequence||location.hash!==requestedRoute)return;
@@ -392,6 +455,11 @@ async function render({memberVerified=false}={}){const sequence=++renderSequence
  await membership;
  if(sequence!==renderSequence||location.hash!==requestedRoute)return;
  clearTimeout(receiptTimer);receiptTimer=null;sandboxOrders=[];sandboxReadError=false;shopperOrders=[];shopperOrdersError=false;
+ if(live&&customerSignedIn()&&requestedRoute==='#account'){
+   document.body.classList.add('sh-member');
+   paintMiniBag();
+   patchHTML(main,memberAccount());
+ }
  if(live&&customerSignedIn()&&/^#(orders|account)/.test(location.hash)){
   try{const identity=peekaaMember.id;const own=await api('customer-orders');if(sequence!==renderSequence||location.hash!==requestedRoute||peekaaMember?.id!==identity)return;shopperOrders=own.orders}catch(error){if(error.status===401)invalidateMember();else shopperOrdersError=true}
  }
@@ -443,7 +511,17 @@ document.addEventListener('change',e=>{
  if(e.target.name==='method'){if(sandbox)saveDraft({method:e.target.value}).catch(err=>message(err.message));fulfil()}
  if(sandbox&&e.target.name==='path')saveDraft({path:e.target.value}).catch(err=>message(err.message));
 });
+window.addEventListener('peekaa-rewards-ready',()=>{
+ paintAccount();
+ if(location.hash==='#account' && main.querySelector('.sh-welcome'))patchHTML(main,memberAccount());
+});
+window.addEventListener('peekaa-session-changed',()=>{
+ paintAccount();
+ if(['#account','#orders'].includes(location.hash))patchHTML(main,signInView(location.hash==='#orders'));
+ render();
+});
 window.addEventListener('peekaa-member-returned',()=>{
+ loadRewards();
  paintAccount();
  render({memberVerified:true});
  message('Signed in with Peekaa');
@@ -465,7 +543,7 @@ if(act==='remove-voucher'){
    $('#test-voucher').outerHTML=testVoucherForm();
    return;
  }
- try{if(act==='refresh-tracking'){await render();return}if(act==='retry-wallet'){await render();return}if(act==='retry-sync'){await api('retry-sync',{key:id});await render();return}if(act==='test-bag'){bag[testItem.id]=2;persist();await render();return;}if(act==='peekaa-shop-login'){openPeekaa();return}if(act==='peekaa-shop-logout'){await signOutMember();sessionStorage.removeItem(voucherKey);sessionStorage.removeItem('saqina-receipt');shopperOrders=[];sandboxOrders=[];if(trackingRoute(location.hash))patchHTML(main,customerOrders());await render();return}if(act==='handoff'){showMemberDialog(t);return}if(act==='save'){const ids=new Set(savedIds());if(ids.has(id))ids.delete(id);else ids.add(id);localStorage.setItem(savedKey,JSON.stringify([...ids]));if(location.hash==='#wishlist')await render();else{t.setAttribute('aria-pressed',String(ids.has(id)));t.textContent=ids.has(id)?'♥':'♡'}return}if(act==='member-logout')await peekaa('logout',{});if(act==='remove'){delete bag[id];await saveDraft();persist();paintMiniBag();if(location.hash==='#bag')refreshBag();return}if(act==='add'||act==='minus'){const p=state.products.find(p=>p.id===id);bag[id]=Math.min(99,p.catalogOnly?99:p.available,Math.max(0,(bag[id]||0)+(act==='add'?1:-1)));await saveDraft();persist();if(location.hash!=='#bag'){openBag(true);return}const form=$('#checkout');if(items().length){patchHTML(main,cart(),{preserve:['#checkout']});if(form)updateTotal(form.elements.namedItem('method').value);paintMiniBag();return}refreshBag();return}
+ try{if(act==='refresh-tracking'){await render();return}if(act==='retry-wallet'){await render();return}if(act==='retry-sync'){await api('retry-sync',{key:id});await render();return}if(act==='test-bag'){bag[testItem.id]=2;persist();await render();return;}if(act==='peekaa-shop-login'){openPeekaa();return}if(act==='peekaa-shop-logout'){await signOutMember();paintAccount();sessionStorage.removeItem(voucherKey);sessionStorage.removeItem('saqina-receipt');shopperOrders=[];sandboxOrders=[];if(trackingRoute(location.hash))patchHTML(main,customerOrders());await render();return}if(act==='handoff'){showMemberDialog(t);return}if(act==='save'){const ids=new Set(savedIds());if(ids.has(id))ids.delete(id);else ids.add(id);localStorage.setItem(savedKey,JSON.stringify([...ids]));if(location.hash==='#wishlist')await render();else{t.setAttribute('aria-pressed',String(ids.has(id)));t.textContent=ids.has(id)?'♥':'♡'}return}if(act==='member-logout')await peekaa('logout',{});if(act==='remove'){delete bag[id];await saveDraft();persist();paintMiniBag();if(location.hash==='#bag')refreshBag();return}if(act==='add'||act==='minus'){const p=state.products.find(p=>p.id===id);bag[id]=Math.min(99,p.catalogOnly?99:p.available,Math.max(0,(bag[id]||0)+(act==='add'?1:-1)));await saveDraft();persist();if(location.hash!=='#bag'){openBag(true);return}const form=$('#checkout');if(items().length){patchHTML(main,cart(),{preserve:['#checkout']});if(form)updateTotal(form.elements.namedItem('method').value);paintMiniBag();return}refreshBag();return}
 if(act==='advance'){const o=orders.find(o=>o.id===id),f=stages(o),stage=f[f.indexOf(o.stage)+1];if(live)await api('advance',{id,stage});else{o.stage=stage;o.history.push({stage,created:new Date()});persist()}message('Order updated')}
 if(act==='alerts'){if(!('PushManager' in window))throw Error('Install the home-screen app to enable alerts on this device.');const sw=await navigator.serviceWorker.ready;const sub=await sw.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(atob(cfg.vapid.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))});await api('customer-subscribe',sub.toJSON());message('Order alerts enabled')}
 if(act==='logout'){const sw=await navigator.serviceWorker.ready;await (await sw.pushManager?.getSubscription())?.unsubscribe();await auth.auth.signOut()}
@@ -524,8 +602,11 @@ if(sandbox){let memberId=null;
 const stage='Pre-order confirmed';state.orders.unshift({purchase,id:order,total:total(b.method),items:lines,stage,method:b.method,destination:b.method==='Pickup'?state.settings.pickup:(b.destination||'Sample delivery address'),history:[{stage,created:new Date()}]});for(const i of lines)state.products.find(p=>p.id===i.id).available-=i.qty;bag={};await saveDraft({destination:'',method:'Delivery',path:'member'});persist();sessionStorage.removeItem(orderKey);location.hash='orders';message('Sample pre-order placed')}
 await render()}catch(e){message(e.message);if(e.status===401&&live)await render()}finally{submit.disabled=false}});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js');
+if(sharedSignIn && live && location.origin==='https://saqinahouse.com'){
+ await firstMember;
+ if(location.hash==='#account'&&!customerSignedIn())openPeekaa(true);
+}
 await render();
-if(sharedSignIn && location.hash==='#account' && live && !customerSignedIn() && location.origin==='https://saqinahouse.com')openPeekaa(true);
 if(returned!==null){
  if(customerSignedIn() && returned===peekaaMember.id)message('Signed in with Peekaa');
  else returnProblem();

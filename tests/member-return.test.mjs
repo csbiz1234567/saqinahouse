@@ -10,10 +10,10 @@ test('Peekaa return validates the identity and profile before issuing a bounded 
    await handler({method,body,headers:{host:'saqina-house.vercel.app',origin,...headers}},res);
    return res;
  }
- let allowed=false;
+ let allowed=false,calls=0;
  t.mock.method(globalThis,'fetch',async (url,options)=>{
    assert.equal(url,'https://www.peekaa.asia/api/saqina-membership');
-   assert.deepEqual(JSON.parse(options.body),{action:'verify',ticket:token});
+   assert.deepEqual(JSON.parse(options.body),{action:'verify',ticket:token,...(calls++<2?{identityOnly:true}:{})});
    return Response.json(allowed?{member:{id:'test-id',name:'Test member'},exp:Date.now()/1000+120}:{},{status:allowed?200:401});
  });
  assert.equal((await call('GET')).data.member,null);

@@ -34,3 +34,17 @@ test('Failed order reads never tell customers they have no orders',()=>{
  assert.doesNotMatch(ordersView([],true,false),/No orders yet/);
  assert.match(ordersView([],false,false),/No orders yet/);
 });
+
+test('member menu shows actual tier, formats points and distinguishes no tier from no wallet',async()=>{
+ const {memberPanel}=await import('../src/customer-view.js');
+ const panel=wallet=>memberPanel({name:'<img>',wallet});
+ const html=panel({joined:true,tier:'Gold <script>',balance:3838});
+ assert.match(html,/3,838/);
+ assert.match(html,/Gold &lt;script&gt;/);
+ assert.doesNotMatch(html,/<img>|<script>/);
+ assert.match(panel({joined:true,balance:0}),/Not assigned/);
+ assert.match(panel({joined:true,balance:0}),/>0<\/b>/);
+ assert.match(panel({loading:true}),/Loading/);
+ assert.match(panel({unavailable:true}),/Try again/);
+ assert.match(panel({joined:false}),/Join Saqina House/);
+});

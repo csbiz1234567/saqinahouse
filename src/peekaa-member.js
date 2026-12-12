@@ -6,16 +6,39 @@ let revision=0;
 export let member=null;
 export let verified=false;
 export function invalidateMember(){revision++;member=null;verified=false}
-export async function readMember() {
+export async function readMember(identityOnly=false) {
   const request=++revision;
   try {
-    const r=await fetch('/api/member',{cache:'no-store',signal:timeout()});
+    const r=await fetch('/api/member',{cache:'no-store',signal:timeout(),headers:identityOnly?{'X-Saqina-Identity':'1'}:{}});
     if(!r.ok) throw Error();
     const data=await r.json();
     if(request===revision){member=data.member;verified=Boolean(member)}
   } catch {
     if(request===revision){verified=false;if(member)member={...member,wallet:{unavailable:true}}}
   }
+}
+// The cookie has already been verified. A slow rewards service must not hold up navigation.
+export async function loadRewards(){
+  if(!verified||!member||member.wallet)return;
+  const current=member,request=revision;
+  current.wallet={loading:true};
+  let wallet={unavailable:true};
+  try{
+    const r=await fetch('/api/member',{cache:'no-store',signal:timeout()});
+    if(r.ok){
+      const data=await r.json();
+      if(request!==revision||member!==current)return;
+      if(data.member?.id!==current.id){
+        invalidateMember();
+        dispatchEvent(new Event('peekaa-session-changed'));
+        return;
+      }
+      wallet=data.member.wallet||wallet;
+    }
+  }catch{}
+  if(request!==revision||member!==current)return;
+  current.wallet=wallet;
+  dispatchEvent(new Event('peekaa-rewards-ready'));
 }
 export async function signOutMember() {
   const r=await fetch('/api/member',{method:'DELETE'});
@@ -145,7 +168,7 @@ window.addEventListener('message',async e=>{
     if(!r.ok || !data.member)throw Error(data.error||'Your sign-in expired. Try again.');
     if(state!==attempt)return;
     // Confirm the shop session survived the cookie round trip before closing Peekaa.
-    await readMember();
+    await readMember(true);
     if(state!==attempt)return;
     if(!verified || member?.id!==data.member.id){invalidateMember();throw Error('Session unavailable');}
     if(!win.closed)win.postMessage({type:'saqina-shop-accepted',state},provider);

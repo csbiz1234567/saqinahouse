@@ -88,3 +88,23 @@ export function ordersView(orders,failed,alerts){
  <section id="customer-orders">${failed?'<div class="sh-empty"><h2>We couldn’t load your orders</h2><p>Refresh to try again.</p></div>':orders.length?orders.map(orderCard).join(''):`<div class="sh-empty">${icon('bag')}<h2>No orders yet</h2><p>Your purchases and delivery updates will appear here.</p><a class="btn" href="#beauty">Explore skincare</a></div>`}</section>
  ${orders.length&&alerts?'<button data-act="alerts" class="sh-text">Get order notifications</button>':''}</section>`;
 }
+
+export function memberPanel(member){
+ const wallet=member.wallet;
+ const name=member.name?.trim()||'Member';
+ let summary;
+ if(!wallet||wallet.loading)summary='<p role="status">Loading your rewards…</p>';
+ else if(wallet.unavailable)summary='<p>Rewards are temporarily unavailable.</p><button data-act="retry-wallet">Try again</button>';
+ else if(!wallet.joined)summary='<a href="https://www.peekaa.asia/#/b/saqina-house">Join Saqina House rewards ↗</a>';
+ else {
+  const tier=typeof wallet.tier==='string'&&wallet.tier.trim()||'Not assigned';
+  const balance=wallet.balance;
+  const points=balance!=null&&balance!==''&&Number.isFinite(Number(balance))?
+   '<b>'+Number(balance).toLocaleString('en-SG')+'</b> '+esc(wallet.unit||'points'):'Balance unavailable';
+  summary='<div class="sh-tier"><span>Tier</span><strong>'+esc(tier)+'</strong></div><div class="sh-points">'+points+'</div>';
+ }
+ return `<div class="sh-card-face"><div class="sh-member-name">${esc(name)}</div>${summary}</div>
+ <a href="#account">${icon('gift')} My account &amp; rewards ${icon('arrow')}</a>
+ <a href="#orders">${icon('box')} My orders ${icon('arrow')}</a>
+ <button data-act="peekaa-shop-logout">Sign out</button>`;
+}

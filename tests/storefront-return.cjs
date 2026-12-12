@@ -19,7 +19,7 @@ global.fetch=async(url,opts)=>{
  if(url.endsWith('/user'))return Response.json({id:'demo'});
  if(url.endsWith('customer_get_wallet'))return Response.json([{business:{slug:'saqina-house'},loyalty:{balance:80}}]);
  if(url.endsWith('customer_get_profile'))return Response.json({profile:{full_name:'Demo Member'}});
- return Response.json({active:[],benefits:[]});
+ return Response.json({active:[],benefits:[],tier:{label:'Gold'}});
 };
 (async()=>{
  const {default:middleware,config}=await import('data:text/javascript;base64,'+fs.readFileSync(root+'/app/middleware.js').toString('base64'));
@@ -32,6 +32,8 @@ global.fetch=async(url,opts)=>{
    [1366,'account','normal'],[1366,'bag','blocked'],[390,'bag','retry'],
    [1366,'orders','cancel'],[390,'orders','normal'],[390,'account','shared'],[1366,'account','shared']
  ]){
+ let releaseWallet;
+ const walletGate=new Promise(resolve=>{releaseWallet=resolve});
  let providerVisits=0, popupCount=0, attempts=0;
  const context=await browser.newContext({viewport:{width,height:900},hasTouch:width<1000,isMobile:width<1000,serviceWorkers:'block'});
  const page=await context.newPage();
@@ -59,6 +61,16 @@ global.fetch=async(url,opts)=>{
      assert.equal(u.searchParams.has('saqina_challenge'),inTab);
      if(scenario==='cancel' && providerVisits===1)return route.fulfill({contentType:'text/html',body:'<script>window.close()</script>'});
    }
+   if(u.pathname==='/index.html'&&scenario==='shared'){
+     // The auth event must trigger the handoff even when the polling clock is suspended.
+     return route.fulfill({contentType:'text/html',body:`<script type="module">
+      import {startSaqinaReturn} from "/saqina-member-return.js";
+      window.setInterval=()=>0;
+      let session=null;
+      startSaqinaReturn({auth:{getSession:async()=>({data:{session}}),
+       onAuthStateChange(cb){setTimeout(()=>{session={user:{},access_token:"${token}"};cb('SIGNED_IN',session)},30)}
+      }})</script>`});
+   }
    if(u.pathname==='/index.html')return route.fulfill({contentType:'text/html',body:'<script type="module">import {startSaqinaReturn} from "/saqina-member-return.js";startSaqinaReturn({auth:{getSession:async()=>({data:{session:{user:{},access_token:"'+token+'"}}})}})</script>'});
    if(u.pathname==='/saqina-member-return.js')return route.fulfill({contentType:'text/javascript',body:fs.readFileSync(root+'/app/saqina-member-return.js')});
    if(u.pathname==='/api/saqina-membership')return respond(await call(provider,req.postDataJSON(),{origin:peek,authorization:'Bearer '+token}));
@@ -68,7 +80,9 @@ global.fetch=async(url,opts)=>{
     attempts++;
     if(scenario==='retry'&&attempts===1)return route.fulfill({status:503,json:{}});
   }
-  if(u.pathname==='/api/member')return respond(await call(shop,req.postDataJSON(),{host:u.host,origin:host,cookie:process.env.WEBKIT?await shopCookie():(await req.allHeaders()).cookie},req.method()));
+  const identity=req.headers()['x-saqina-identity'];
+  if(scenario==='shared'&&attempts>0&&u.pathname==='/api/member'&&req.method()==='GET'&&!identity)await walletGate;
+  if(u.pathname==='/api/member')return respond(await call(shop,req.postDataJSON(),{host:u.host,origin:host,'x-saqina-identity':identity,cookie:process.env.WEBKIT?await shopCookie():(await req.allHeaders()).cookie},req.method()));
   return route.fulfill({response:await route.fetch({url:'http://127.0.0.1:4612'+u.pathname+u.search})});
  });
  await page.goto(host+'/#beauty',{waitUntil:'domcontentloaded'});
@@ -97,7 +111,19 @@ global.fetch=async(url,opts)=>{
    await page.getByRole('button',{name:'Continue in this tab'}).click();
  }
  await page.locator('.account-label').filter({hasText:'Demo'}).waitFor();
- assert.match(await page.locator('.account-label').innerText(),/80 points/);
+ if(scenario==='shared'){
+   await page.locator('.sh-welcome').waitFor();
+   await page.locator('.account-label').click();
+   await page.getByText('Loading your rewards…').first().waitFor();
+   assert.equal(page.url(),host+'/#account');
+ }
+ releaseWallet();
+ await page.locator('.account-label').filter({hasText:'80 points'}).waitFor();
+ if(scenario==='shared'){
+   assert.match(await page.locator('#member-panel').innerText(),/Gold/);
+   await page.keyboard.press('Escape');
+   assert.equal(await page.locator('#member-panel').isVisible(),false);
+ }
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  assert.equal(await page.locator('#count').textContent(),'1');
  assert.equal(page.url(),host+'/#'+routeName);

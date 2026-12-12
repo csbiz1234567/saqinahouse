@@ -19,3 +19,15 @@ test('cookie-authenticated customer writes require the actual site origin',()=>{
  sameOrigin(req('https://saqina-house.vercel.app'));
  for(const origin of [undefined,'https://attacker.example','null'])assert.throws(()=>sameOrigin(req(origin)),{status:403});
 });
+
+test('order identity checks skip wallet reads while voucher checks keep them',async t=>{
+ const req={headers:{cookie:'__Host-saqina-member=fixture.signature'}};
+ const seen=[];
+ t.mock.method(globalThis,'fetch',async(_,options)=>{
+  seen.push(JSON.parse(options.body));
+  return Response.json({member:{id},exp:Date.now()/1000+100});
+ });
+ await memberFor(req,{identityOnly:true});
+ await memberFor(req);
+ assert.deepEqual(seen,[{action:'verify',ticket:'fixture.signature',identityOnly:true},{action:'verify',ticket:'fixture.signature'}]);
+});
