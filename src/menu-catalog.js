@@ -1,4 +1,4 @@
-// Owner-supplied YOUXI catalogue, November 2026. Supplier prices deliberately excluded.
+// Owner-supplied YOUXI catalogue, November 2026. Catalogue amounts in SGD cents, using the Chinese column for conflicting entries.
 const faceOils = [
   ['sqn-lumiere', 'Lumière Face Oil', 12800],
   ['sqn-cell-repair', 'Cell Repair Oil', 19800]
@@ -19,6 +19,7 @@ export const menuCatalog = [
     "sourcePage": 2,
     "photo": "/youxi-2-1.png",
     "price": null,
+    "catalogPrice": 11900,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -32,6 +33,7 @@ export const menuCatalog = [
     "sourcePage": 2,
     "photo": "/youxi-2-7.png",
     "price": null,
+    "catalogPrice": 4700,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -45,6 +47,7 @@ export const menuCatalog = [
     "sourcePage": 2,
     "photo": "/youxi-2-18.png",
     "price": null,
+    "catalogPrice": 7900,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -58,6 +61,7 @@ export const menuCatalog = [
     "sourcePage": 2,
     "photo": "/youxi-2-54.png",
     "price": null,
+    "catalogPrice": 13500,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -71,6 +75,7 @@ export const menuCatalog = [
     "sourcePage": 2,
     "photo": "/youxi-2-60.png",
     "price": null,
+    "catalogPrice": 8000,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -84,6 +89,7 @@ export const menuCatalog = [
     "sourcePage": 2,
     "photo": "/youxi-2-67.png",
     "price": null,
+    "catalogPrice": 8000,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -97,6 +103,7 @@ export const menuCatalog = [
     "sourcePage": 3,
     "photo": "/youxi-3-5.png",
     "price": null,
+    "catalogPrice": 5500,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -110,6 +117,7 @@ export const menuCatalog = [
     "sourcePage": 3,
     "photo": "/youxi-3-11.png",
     "price": null,
+    "catalogPrice": 5500,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -123,6 +131,7 @@ export const menuCatalog = [
     "sourcePage": 3,
     "photo": "/youxi-3-19.png",
     "price": null,
+    "catalogPrice": 5900,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -136,6 +145,7 @@ export const menuCatalog = [
     "sourcePage": 3,
     "photo": "/youxi-3-25.png",
     "price": null,
+    "catalogPrice": 6300,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -149,6 +159,7 @@ export const menuCatalog = [
     "sourcePage": 3,
     "photo": "/youxi-3-31.png",
     "price": null,
+    "catalogPrice": 5900,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -162,6 +173,7 @@ export const menuCatalog = [
     "sourcePage": 3,
     "photo": "/youxi-3-37.png",
     "price": null,
+    "catalogPrice": 2100,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -175,6 +187,7 @@ export const menuCatalog = [
     "sourcePage": 3,
     "photo": "/youxi-3-43.png",
     "price": null,
+    "catalogPrice": 7100,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -188,6 +201,7 @@ export const menuCatalog = [
     "sourcePage": 3,
     "photo": "/youxi-3-49.png",
     "price": null,
+    "catalogPrice": 5500,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -201,6 +215,7 @@ export const menuCatalog = [
     "sourcePage": 3,
     "photo": "/youxi-3-55.png",
     "price": null,
+    "catalogPrice": 7100,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -214,6 +229,7 @@ export const menuCatalog = [
     "sourcePage": 3,
     "photo": "/youxi-3-61.png",
     "price": null,
+    "catalogPrice": 7100,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -227,6 +243,7 @@ export const menuCatalog = [
     "sourcePage": 3,
     "photo": "/youxi-3-67.png",
     "price": null,
+    "catalogPrice": 8000,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -240,6 +257,7 @@ export const menuCatalog = [
     "sourcePage": 3,
     "photo": "/youxi-3-73.png",
     "price": null,
+    "catalogPrice": 7100,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -253,6 +271,7 @@ export const menuCatalog = [
     "sourcePage": 4,
     "photo": "/youxi-4-3.png",
     "price": null,
+    "catalogPrice": 7100,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -266,6 +285,7 @@ export const menuCatalog = [
     "sourcePage": 4,
     "photo": "/youxi-4-13.png",
     "price": null,
+    "catalogPrice": 7100,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -279,6 +299,7 @@ export const menuCatalog = [
     "sourcePage": 4,
     "photo": "/youxi-4-19.png",
     "price": null,
+    "catalogPrice": 7100,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -292,6 +313,7 @@ export const menuCatalog = [
     "sourcePage": 4,
     "photo": "/youxi-4-20.png",
     "price": null,
+    "catalogPrice": 4700,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -305,6 +327,7 @@ export const menuCatalog = [
     "sourcePage": 4,
     "photo": "/youxi-4-26.png",
     "price": null,
+    "catalogPrice": 4000,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -318,6 +341,7 @@ export const menuCatalog = [
     "sourcePage": 4,
     "photo": "/youxi-4-32.png",
     "price": null,
+    "catalogPrice": 5600,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -331,6 +355,7 @@ export const menuCatalog = [
     "sourcePage": 4,
     "photo": "/youxi-4-38.png",
     "price": null,
+    "catalogPrice": 4000,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -344,6 +369,7 @@ export const menuCatalog = [
     "sourcePage": 4,
     "photo": "/youxi-4-44.png",
     "price": null,
+    "catalogPrice": 5600,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -357,6 +383,7 @@ export const menuCatalog = [
     "sourcePage": 4,
     "photo": "/youxi-4-55.png",
     "price": null,
+    "catalogPrice": 4000,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -370,6 +397,7 @@ export const menuCatalog = [
     "sourcePage": 4,
     "photo": "/youxi-4-61.png",
     "price": null,
+    "catalogPrice": 5500,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -383,6 +411,7 @@ export const menuCatalog = [
     "sourcePage": 4,
     "photo": "/youxi-4-67.png",
     "price": null,
+    "catalogPrice": 5500,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -396,6 +425,7 @@ export const menuCatalog = [
     "sourcePage": 5,
     "photo": "/youxi-5-5.png",
     "price": null,
+    "catalogPrice": 4000,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -409,6 +439,7 @@ export const menuCatalog = [
     "sourcePage": 5,
     "photo": "/youxi-5-14.png",
     "price": null,
+    "catalogPrice": 4000,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -422,6 +453,7 @@ export const menuCatalog = [
     "sourcePage": 5,
     "photo": "/youxi-5-20.png",
     "price": null,
+    "catalogPrice": 4000,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -435,6 +467,7 @@ export const menuCatalog = [
     "sourcePage": 5,
     "photo": "/youxi-5-26.png",
     "price": null,
+    "catalogPrice": 10200,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -448,6 +481,7 @@ export const menuCatalog = [
     "sourcePage": 5,
     "photo": "/youxi-5-27.png",
     "price": null,
+    "catalogPrice": 4700,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -461,6 +495,7 @@ export const menuCatalog = [
     "sourcePage": 5,
     "photo": "/youxi-5-33.png",
     "price": null,
+    "catalogPrice": 10300,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -474,6 +509,7 @@ export const menuCatalog = [
     "sourcePage": 5,
     "photo": "/youxi-5-39.png",
     "price": null,
+    "catalogPrice": 10300,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -487,6 +523,7 @@ export const menuCatalog = [
     "sourcePage": 5,
     "photo": "/youxi-5-45.png",
     "price": null,
+    "catalogPrice": 7800,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -500,6 +537,7 @@ export const menuCatalog = [
     "sourcePage": 5,
     "photo": "/youxi-5-51.png",
     "price": null,
+    "catalogPrice": 10300,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -513,6 +551,7 @@ export const menuCatalog = [
     "sourcePage": 5,
     "photo": "/youxi-5-57.png",
     "price": null,
+    "catalogPrice": 5600,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -526,6 +565,7 @@ export const menuCatalog = [
     "sourcePage": 6,
     "photo": "/youxi-6-7.png",
     "price": null,
+    "catalogPrice": 3900,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -539,6 +579,7 @@ export const menuCatalog = [
     "sourcePage": 6,
     "photo": "/youxi-6-13.png",
     "price": null,
+    "catalogPrice": 3100,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -552,6 +593,7 @@ export const menuCatalog = [
     "sourcePage": 6,
     "photo": "/youxi-6-16.png",
     "price": null,
+    "catalogPrice": 7900,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -565,6 +607,7 @@ export const menuCatalog = [
     "sourcePage": 6,
     "photo": "/youxi-6-22.png",
     "price": null,
+    "catalogPrice": 3900,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -578,6 +621,7 @@ export const menuCatalog = [
     "sourcePage": 6,
     "photo": "/youxi-6-28.png",
     "price": null,
+    "catalogPrice": 4700,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -591,6 +635,7 @@ export const menuCatalog = [
     "sourcePage": 6,
     "photo": "/youxi-6-34.png",
     "price": null,
+    "catalogPrice": 1500,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -604,6 +649,7 @@ export const menuCatalog = [
     "sourcePage": 6,
     "photo": "/youxi-6-40.png",
     "price": null,
+    "catalogPrice": 4700,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -617,6 +663,7 @@ export const menuCatalog = [
     "sourcePage": 6,
     "photo": "/youxi-6-46.png",
     "price": null,
+    "catalogPrice": 4700,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -630,6 +677,7 @@ export const menuCatalog = [
     "sourcePage": 6,
     "photo": "/youxi-6-58.png",
     "price": null,
+    "catalogPrice": 13400,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -643,6 +691,7 @@ export const menuCatalog = [
     "sourcePage": 6,
     "photo": "/youxi-6-66.png",
     "price": null,
+    "catalogPrice": 13400,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -656,6 +705,7 @@ export const menuCatalog = [
     "sourcePage": 7,
     "photo": "/youxi-7-4.png",
     "price": null,
+    "catalogPrice": 21400,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -669,6 +719,7 @@ export const menuCatalog = [
     "sourcePage": 7,
     "photo": "/youxi-7-10.png",
     "price": null,
+    "catalogPrice": 7800,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -682,6 +733,7 @@ export const menuCatalog = [
     "sourcePage": 7,
     "photo": "/youxi-7-11.png",
     "price": null,
+    "catalogPrice": 7800,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -695,6 +747,7 @@ export const menuCatalog = [
     "sourcePage": 7,
     "photo": "/youxi-7-12.png",
     "price": null,
+    "catalogPrice": 7800,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -708,6 +761,7 @@ export const menuCatalog = [
     "sourcePage": 7,
     "photo": "/youxi-7-13.png",
     "price": null,
+    "catalogPrice": 31800,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -721,6 +775,7 @@ export const menuCatalog = [
     "sourcePage": 7,
     "photo": "/youxi-7-19.png",
     "price": null,
+    "catalogPrice": 39800,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -734,6 +789,7 @@ export const menuCatalog = [
     "sourcePage": 7,
     "photo": "/youxi-7-42.png",
     "price": null,
+    "catalogPrice": 7800,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -747,6 +803,7 @@ export const menuCatalog = [
     "sourcePage": 7,
     "photo": "/youxi-7-55.png",
     "price": null,
+    "catalogPrice": 11800,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -760,6 +817,7 @@ export const menuCatalog = [
     "sourcePage": 8,
     "photo": "/youxi-8-10.png",
     "price": null,
+    "catalogPrice": 29400,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -773,6 +831,7 @@ export const menuCatalog = [
     "sourcePage": 8,
     "photo": "/youxi-8-17.png",
     "price": null,
+    "catalogPrice": 19800,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -786,6 +845,7 @@ export const menuCatalog = [
     "sourcePage": 8,
     "photo": "/youxi-8-24.png",
     "price": null,
+    "catalogPrice": 23800,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -799,6 +859,7 @@ export const menuCatalog = [
     "sourcePage": 8,
     "photo": "/youxi-8-30.png",
     "price": null,
+    "catalogPrice": 18200,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -812,6 +873,7 @@ export const menuCatalog = [
     "sourcePage": 8,
     "photo": "/youxi-8-37.png",
     "price": null,
+    "catalogPrice": 13400,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true
@@ -825,6 +887,7 @@ export const menuCatalog = [
     "sourcePage": 8,
     "photo": "/youxi-8-43.png",
     "price": null,
+    "catalogPrice": 19800,
     "available": 0,
     "eta": "Availability to be confirmed",
     "catalogOnly": true

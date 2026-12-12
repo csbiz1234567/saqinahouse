@@ -7,7 +7,7 @@ export function managedCatalog(products) {
     const saved = byKey.get(original.id);
     if (!saved) return original;
     byKey.delete(original.id);
-    return {...original, ...saved, id: original.id, catalogOnly: saved.price == null};
+    return {...original, ...saved, size: saved.size || original.size, id: original.id, catalogOnly: saved.price == null};
   });
-  return [...byKey.values(), ...menu];
+  return [...Array.from(byKey.values(), p => ({...p, catalogOnly:p.price == null})), ...menu];
 }

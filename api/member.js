@@ -10,8 +10,20 @@ export default async function member(req,res) {
   if (req.method === 'DELETE') {
     res.setHeader('Set-Cookie',cookieFor('',0));return res.json({member:null});
   }
-  const token = req.method === 'POST' ? req.body?.token :
+  let token = req.method === 'POST' ? req.body?.token :
     (req.headers.cookie || '').split(';').map(x=>x.trim()).find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1);
+  if(req.method==='POST' && req.body?.code){
+    const {code,verifier}=req.body;
+    if(typeof code!=='string'||code.length>5500||!/^[\w-]+$/.test(code)||typeof verifier!=='string'||!/^[a-f0-9]{64}$/.test(verifier))return res.status(400).end();
+    try{
+      const exchange=await fetch('https://www.peekaa.asia/api/saqina-membership',{
+        method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({action:'exchange',code,verifier}),signal:AbortSignal.timeout(8000)
+      });
+      if(!exchange.ok)return res.status(exchange.status===401?401:503).end();
+      token=(await exchange.json()).ticket;
+    }catch{return res.status(503).end();}
+  }
   if (!token && req.method==='GET') return res.json({member:null});
   if (typeof token!=='string' || token.length>3900 || !/^[\w-]+\.[\w-]+$/.test(token)) return res.status(400).json({error:'Invalid sign-in response.'});
   try {

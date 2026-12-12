@@ -49,6 +49,42 @@ function feedback(text,retry=false){
     note.append(' ',button);
   }
 }
+const attemptKey='saqina-login-attempt';
+const hex=bytes=>Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+async function sameTab(url){
+  pending=true;
+  try{
+    const verifier=hex(crypto.getRandomValues(new Uint8Array(32)));
+    const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier));
+    sessionStorage.setItem(attemptKey,JSON.stringify({state,verifier,route:location.hash,until:Date.now()+15*60000}));
+    url.searchParams.set('saqina_challenge',hex(new Uint8Array(digest)));
+    location.assign(url.href);
+  }catch{
+    reset();
+    feedback('Allow site storage to sign in with Peekaa.',true);
+  }
+}
+window.addEventListener('pageshow',event=>{
+  if(event.persisted && !popup){
+    reset();
+    if(verified)location.reload();
+  }
+});
+export async function finishReturn(){
+  if(!location.hash.startsWith('#saqina-return='))return null;
+  const [returned,code]=location.hash.slice('#saqina-return='.length).split('.');
+  history.replaceState(null,'',location.pathname);
+  try{
+    const attempt=JSON.parse(sessionStorage.getItem(attemptKey));
+    if(!attempt || attempt.state!==returned || attempt.until<Date.now())return false;
+    sessionStorage.removeItem(attemptKey);
+    if(attempt.route?.startsWith('#'))history.replaceState(null,'',attempt.route);
+    if(!code || code==='error')return false;
+    const r=await fetch('/api/member',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({code,verifier:attempt.verifier})});
+    return r.ok && Boolean((await r.json()).member?.id);
+  }catch{return false;}
+}
 export function openPeekaa(){
   if(pending)return;
   if(popup && !popup.closed){
@@ -61,10 +97,13 @@ export function openPeekaa(){
   const url=new URL('/index.html',provider);
   url.searchParams.set('saqina_handoff',state);
   url.hash='/customer/login';
+  const canonical=location.origin==='https://saqinahouse.com';
+  if(canonical && matchMedia('(pointer: coarse)').matches)return sameTab(url);
   const left=Math.round(screenX+(outerWidth-520)/2);
   const top=Math.max(0,Math.round(screenY+(outerHeight-760)/2));
   popup=window.open(url.href,'_blank',`popup,width=520,height=760,left=${left},top=${top}`);
   if(!popup){
+    if(canonical)return sameTab(url);
     reset();
     feedback('Allow pop-ups for Saqina House, then try again.',true);
     return;

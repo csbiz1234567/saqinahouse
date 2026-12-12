@@ -2,7 +2,7 @@
 const motionAllowed = () => !matchMedia('(prefers-reduced-motion: reduce)').matches && !navigator.connection?.saveData;
 let preparedFilm;
 export function warmFilm() {
-  if (!motionAllowed() || matchMedia('(pointer: coarse)').matches) return;
+  if (!motionAllowed()) return;
   preparedFilm = document.createElement('video');
   preparedFilm.muted = true;
   preparedFilm.playsInline = true;
@@ -15,12 +15,12 @@ class OilFeature extends HTMLElement {
   connectedCallback() {
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     let video = this.querySelector('video');
-    if (preparedFilm && motionAllowed() && !matchMedia('(pointer: coarse)').matches) {
+    if (preparedFilm && motionAllowed()) {
       video.replaceWith(preparedFilm);
       video = preparedFilm;
       preparedFilm = null;
     }
-    const touch = matchMedia('(pointer: coarse)');
+    let useSheets = false, loadTimer;
     const canvas = this.querySelector('canvas');
     const context = canvas.getContext('2d');
     const sheets = new Map();
@@ -48,7 +48,7 @@ class OilFeature extends HTMLElement {
       const progress = Math.max(0, Math.min(1, (scrollY - start) / scrollDistance));
       const filmProgress = 3.5 * progress / (1 + 2.5 * progress);
       const index = Math.round(filmProgress * 71);
-      if (touch.matches && context) {
+      if (useSheets && context) {
         const sheet = Math.floor(index / 12);
         const image = loadSheet(sheet);
         if (image.complete && image.naturalWidth && painted !== index) {
@@ -81,16 +81,30 @@ class OilFeature extends HTMLElement {
     const update = () => {
       if (connected && visible && motionAllowed() && !frame) frame = requestAnimationFrame(draw);
     };
-    const ready = () => { if (motionAllowed()) video.classList.add('ready'); update(); };
-    const fallback = () => video.classList.remove('ready');
+    const ready = () => {
+      clearTimeout(loadTimer);
+      useSheets = false;
+      canvas.hidden = true;
+      painted = -1;
+      if (motionAllowed()) video.classList.add('ready');
+      update();
+    };
+    const fallback = () => {
+      if (!connected) return;
+      video.classList.remove('ready');
+      useSheets = true;
+      update();
+    };
+    // Some iOS power-saving modes defer media loading until a user gesture.
+    if (motionAllowed() && video.readyState < 2) loadTimer = setTimeout(fallback, 3500);
     const preference = () => {
       canvas.hidden = true;
       painted = -1;
-      if (!motionAllowed() || touch.matches) fallback();
+      if (!motionAllowed()) video.classList.remove('ready');
       else if (video.readyState >= 2) ready();
       update();
     };
-    touch.addEventListener('change', preference);
+
     video.addEventListener('loadeddata', ready);
     if (video.readyState >= 2) ready();
     video.addEventListener('seeked', update);
@@ -105,7 +119,7 @@ class OilFeature extends HTMLElement {
     reduced.addEventListener('change', preference);
     this.cleanup = () => {
       connected = false;
-      touch.removeEventListener('change', preference);
+      clearTimeout(loadTimer);
       for (const image of sheets.values()) image.onload = null;
       video.removeEventListener('loadeddata', ready);
       video.removeEventListener('seeked', update);

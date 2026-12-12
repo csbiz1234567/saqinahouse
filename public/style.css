@@ -158,3 +158,9 @@ body{background:var(--rose-paper);color:#322420}
 .wallet-items li{padding:12px 15px;background:#f5e7dd;border-radius:6px;overflow-wrap:anywhere}
 .wallet-items small,#peekaa-feedback{display:block;margin-top:6px;color:#674239}
 #peekaa-feedback button{margin:4px;font-size:.9rem}
+
+.header-main .utility nav a .account-label {
+  display:block;max-width:min(24vw,132px);overflow:hidden;text-overflow:ellipsis;
+  text-align:center;font-size:13px;font-weight:600
+}
+.account-label small{display:block;overflow:hidden;text-overflow:ellipsis;font-size:11px;font-weight:400}

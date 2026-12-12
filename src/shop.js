@@ -11,7 +11,7 @@ function captureReceipt(){
 captureReceipt();
 const voucherKey='saqina-applied-test-voucher';
 import {workspace} from './owner.js';
-import {member as peekaaMember, verified as peekaaVerified, invalidateMember, readMember, openPeekaa, signOutMember} from './peekaa-member.js';
+import {member as peekaaMember, verified as peekaaVerified, invalidateMember, finishReturn, readMember, openPeekaa, signOutMember} from './peekaa-member.js';
 import './product-hover.js';
 import { opening, warmFilm } from './lumiere-opening.js';
 import {productCategories, categoryOf, matchesCategory} from './product-categories.js';
@@ -23,8 +23,9 @@ const $=s=>document.querySelector(s), main=$('#main');
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>'S$'+(n/100).toFixed(2);
 const displayPrice=p=>p.price ?? p.catalogPrice;
-const listedPrice=p=>displayPrice(p)==null?'$-':money(displayPrice(p));
+const listedPrice=p=>displayPrice(p)==null?'Price pending':money(displayPrice(p));
 // The public catalogue needs no session. Start it alongside configuration.
+const returned=await finishReturn();
 const landing = ['', '#shop', '#beauty'].includes(location.hash);
 let firstCatalog = landing ? fetch('/api/shop?action=catalog')
   .then(response => response.ok ? response.json() : null)
@@ -56,7 +57,7 @@ const productUrl=p=>'#product/'+encodeURIComponent(p.id);
 function productDetail(id){
  const p=state.products.find(item=>item.id===id);
  if(!p)return '<h1>Product unavailable</h1>'+btn('Browse beauty products','beauty');
- return `<a href="#beauty">Beauty Products</a><article class="product-detail"><div>${p.photo?'<product-hover><span><img src="'+esc(p.photo)+'" alt="'+esc(p.name)+'"></span></product-hover>':''}</div><div><strong>Saqina House</strong><h1>${esc(p.name)}</h1><p>${esc([p.size,p.variant,p.description].filter(Boolean).join(' · '))}</p><p class="price">${p.catalogOnly?listedPrice(p):money(Math.round(p.price*(100-state.settings.discount)/100))}</p>${p.catalogOnly?'<p>'+esc(p.brand)+' · '+esc(p.size)+'</p><p>From the November 2026 collection. Product details and availability are being confirmed.</p>':''}<p>${p.preorder===false?'Ready stock':'Pre-order'} · ${esc(productDelivery(p).eta)} · ${p.available} available</p>${p.catalogOnly?'<p>Coming soon · Retail details pending</p>'+button('Add to bag','add',p.id):p.available?button('Add to bag','add',p.id):'Allocation filled'}${policies()}</div></article>`;
+ return `<a href="#beauty">Beauty Products</a><article class="product-detail"><div>${p.photo?'<product-hover><span><img src="'+esc(p.photo)+'" alt="'+esc(p.name)+'"></span></product-hover>':''}</div><div><strong>Saqina House</strong><h1>${esc(p.name)}</h1><p>${esc([p.size,p.variant,p.description].filter(Boolean).join(' · '))}</p><p class="price">${p.catalogOnly?listedPrice(p):money(Math.round(p.price*(100-state.settings.discount)/100))}</p>${p.catalogOnly?'<p>'+esc([p.brand,p.size].filter(Boolean).join(' · '))+'</p><p>From the November 2026 collection. Product details and availability are being confirmed.</p>':''}<p>${p.preorder===false?'Ready stock':'Pre-order'} · ${esc(productDelivery(p).eta)} · ${p.available} available</p>${p.catalogOnly?'<p>Coming soon · Saved items can’t be checked out yet.</p>'+button('Save to bag','add',p.id):p.available?button('Add to bag','add',p.id):'Allocation filled'}${policies()}</div></article>`;
 }
 const savedKey=live?'saqina-saved-live':'saqina-saved-preview';
 const savedIds=()=>JSON.parse(localStorage.getItem(savedKey)||'[]');
@@ -67,20 +68,20 @@ function products(list=state.products){
  <button type="button" class="save-product" data-act="save" data-id="${esc(p.id)}" aria-label="Save ${esc(p.name)} to Wish List" aria-pressed="${saved.includes(p.id)}">${saved.includes(p.id)?'♥':'♡'}</button><button type="button" class="packshot" data-id="${esc(p.id)}" data-act="add" aria-label="Add ${esc(p.name)} to bag" ${!p.catalogOnly && !p.available ? 'disabled' : ''}>${p.photo?'<product-hover><span><img loading="lazy" src="'+esc(p.id==='sqn-cell-repair'&&p.photo==='/cell-repair-editorial.webp'?'/cell-repair-card.webp':p.photo)+'" alt=""></span></product-hover>':''}</button>${productStepper(p)}
  <strong>${esc(p.brand||'Saqina House')}</strong><h3><a href="${productUrl(p)}">${esc(p.name)}</a></h3>
  <div class="price">${p.catalogOnly?listedPrice(p):(discount?'<del>'+money(p.price)+'</del> ':'')+money(Math.round(p.price*(100-discount)/100))+(discount?' <em>('+discount+'% off)</em>':'')}</div>
- <small>${p.catalogOnly?esc(p.category)+' · '+esc(p.size):(p.preorder===false?'Ready stock':'Pre-order')}</small>
- <small>${esc(productDelivery(p).eta)}</small>
- ${p.catalogOnly?'<small>Coming soon</small>'+button('Add to bag','add',p.id):p.available?button('Add to bag','add',p.id):'<small>Allocation filled</small>'}</article>`).join('')+'</div>';
+ <small>${p.catalogOnly?esc([p.category,p.size].filter(Boolean).join(' · ')):(p.preorder===false?'Ready stock':'Pre-order')}</small>
+ <small>${p.catalogOnly?'Coming soon':esc(productDelivery(p).eta)}</small>
+ ${p.catalogOnly?button('Save to bag','add',p.id):p.available?button('Add to bag','add',p.id):'<small>Allocation filled</small>'}</article>`).join('')+'</div>';
 }
 function productList(route){
  const saved=route==='wishlist',query=saved?'':decodeURIComponent(route.slice(7));
- const list=state.products.filter(p=>saved?savedIds().includes(p.id):(p.catalogOnly||live)&&[p.name,p.brand,p.category,productCategories.find(c=>c[0]===categoryOf(p))?.[1]].join(' ').toLowerCase().includes(query.toLowerCase()));
+ const list=state.products.filter(p=>p.id!==testItem.id).filter(p=>saved?savedIds().includes(p.id):(p.catalogOnly||live)&&[p.name,p.brand,p.category,productCategories.find(c=>c[0]===categoryOf(p))?.[1]].join(' ').toLowerCase().includes(query.toLowerCase()));
  return '<h1>'+(saved?'Wish List':'Search results')+'</h1>'+(saved?'':'<p>Results for “'+esc(query)+'”</p>')+(list.length?products(list):'<p>'+(saved?'Your wish list is empty.':'No matching products.')+'</p>'+btn('Browse beauty products','beauty'));
 }
 function shop(){
  const promo=location.hash==='#promotions',discount=Number(state.settings.discount);
  const key=location.hash.startsWith('#category/')?decodeURIComponent(location.hash.slice(10)):'all';
  const heading=promo?'Promotions':key==='professional'?'Professional care':productCategories.find(c=>c[0]===key)?.[1]||'Products';
- const catalogue=state.products.filter(p=>p.catalogOnly||live);
+ const catalogue=state.products.filter(p=>p.id!==testItem.id&&(p.catalogOnly||live));
  const list=catalogue.filter(p=>matchesCategory(p,key));
  const filters='<nav class="collection-filters" aria-label="Filter products">'+[...productCategories,['professional','Professional care']].map(([id,label])=>'<a href="'+(id==='all'?'#beauty':'#category/'+id)+'"'+(key===id?' aria-current="page"':'')+'>'+label+' <span>'+catalogue.filter(p=>matchesCategory(p,id)).length+'</span></a>').join('')+'</nav>';
  const banner=`<section class="campaign"><div><small>${discount?'SAQINA HOUSE PROMOTION':'PEEKAA MEMBER BENEFITS'}</small>
@@ -104,10 +105,10 @@ function paintMiniBag(){
  $('#count').textContent=count;$('#count').hidden=!count;
  patchHTML($('#mini-bag'),'<div class="bag-heading"><strong>Bag</strong><button type="button" data-close aria-label="Close bag">×</button></div>'+
  (count?'<div class="bag-lines">'+lines.map(p=>`<article class="bag-line" data-product-id="${esc(p.id)}">${p.photo?'<img src="'+esc(p.photo)+'" alt="">':'<span></span>'}
- <div><strong>${esc(p.brand||'Saqina House')}</strong><span>${esc(p.name)}</span>${displayPrice(p)!=null?'<small>'+listedPrice(p)+' each</small>':''}</div>
- <div class="line-end"><strong>${p.catalogOnly?'Coming soon':money(p.price*bag[p.id])}</strong>${quantityControls(p)}
+ <div><strong>${esc(p.brand||'Saqina House')}</strong><span>${esc(p.name)}</span>${!p.catalogOnly && displayPrice(p)!=null?'<small>'+listedPrice(p)+' each</small>':''}</div>
+ <div class="line-end"><strong>${p.catalogOnly?listedPrice(p):money(p.price*bag[p.id])}</strong>${quantityControls(p)}
  <button class="remove" data-act="remove" data-id="${esc(p.id)}" aria-label="Remove ${esc(p.name)}"><i aria-hidden="true"></i></button></div></article>`).join('')+'</div>'+
- '<div class="shipping">'+(state.settings.rate?'Delivery · '+money(state.settings.rate):'Free delivery')+'</div><div class="bag-summary"><strong>Subtotal'+(state.settings.discount?' after discount':'')+'</strong><strong>'+(lines.some(p=>p.catalogOnly)?'$-':money(total('Pickup')))+'</strong><a class="view-bag" href="#bag">View Bag</a></div>':'<p class="empty">Your bag is empty.</p>'));
+ '<div class="shipping">'+(state.settings.rate?'Delivery · '+money(state.settings.rate):'Free delivery')+'</div><div class="bag-summary"><strong>Subtotal'+(state.settings.discount?' after discount':'')+'</strong><strong>'+(lines.some(p=>p.catalogOnly)?'Pending availability':money(total('Pickup')))+'</strong><a class="view-bag" href="#bag">View Bag</a></div>':'<p class="empty">Your bag is empty.</p>'));
 }
 function openBag(open){
  $('#mini-bag').hidden=!open;$('#bag-toggle').setAttribute('aria-expanded',String(open));
@@ -144,7 +145,7 @@ window.addEventListener('message',async event=>{
  try{
   const member=await peekaa('exchange',{code:event.data.code,verifier});
   currentMember=member.id;await saveDraft({path:'member'});
-  $('.account-label').textContent='My account';
+  paintAccount();
   const choice=$('#checkout fieldset');if(choice)choice.outerHTML=checkoutChoice();
   memberDialog.close();
   if(['#account','#orders'].includes(location.hash))await render();
@@ -259,7 +260,7 @@ function updateTotal(m){
  }
  $('#total').textContent='Total including '+(m==='Delivery'?money(state.settings.rate)+' delivery':'pickup')+(state.settings.discount?' and '+state.settings.discount+'% discount':'')+' · '+money(total(m))}
 function orderList(ownerView,list=orders){const visible=sandbox&&!ownerView?list.filter(o=>currentMember&&o.purchase?.memberId===currentMember):list;return visible.length?visible.map(o=>{const flow=stages(o),idx=flow.indexOf(o.stage),next=idx>=0&&flow[idx+1];return '<article class="card" data-order-id="'+esc(o.id)+'"><div class="row"><small>ORDER '+esc(o.id.slice(0,8).toUpperCase())+'</small><strong>'+money(o.total)+'</strong></div><h3>'+esc(o.stage)+'</h3>'+(ownerView?'<p>Customer · '+esc(o.buyer_email||o.buyer||state.profiles?.[o.purchase?.memberId]||'Guest')+'</p>':'')+'<p>'+o.items.map(i=>esc(i.name)+' × '+i.qty+' · '+esc(i.eta||'')).join(', ')+'</p><p>'+esc(o.method)+' · '+esc(o.destination)+'</p>'+deliveryProgress(o,esc)+(o.tracking_number?'<p>'+esc(o.carrier)+' · '+esc(o.tracking_number)+'</p>':'')+(ownerView&&o.method==='Delivery'&&idx>=0?'<form data-tracking="'+esc(o.id)+'">'+input('Carrier','carrier',o.carrier||'')+input('Tracking number','tracking',o.tracking_number||'')+'<button>Save tracking</button></form>':'')+testReceipt(o,ownerView)+(ownerView&&next?button('Mark '+esc(next),'advance',o.id):'')+'</article>'}).join(''):'<p>No orders yet.</p>'}
-function productForm(p={}){return '<details><summary>'+esc(p.name||'Add a product')+'</summary><form data-product="'+esc(p.id||'')+'">'+input('Product name','name',p.name,'required maxlength="160"')+input('Unit price (SGD)','price',p.price/100||'',(p.id?'':'required ')+'type="number" min=".01" step=".01"')+'<label>Category<select name="category_key"><option value="">Automatic</option>'+productCategories.slice(1).map(([key,label])=>'<option value="'+key+'" '+(p.category_key===key?'selected':'')+'>'+esc(label)+'</option>').join('')+'</select></label>'+input('Estimated arrival','eta',p.eta,'required')+input('Photo URL','photo',p.photo||'','maxlength="1600"')+input(p.id?'Adjust remaining allocation ('+p.available+' currently available)':'Pre-order allocation','adjust',0,'required type="number" step="1"')+'<button>Save product</button></form></details>'}
+function productForm(p={}){return '<details><summary>'+esc(p.name||'Add a product')+'</summary><form data-product="'+esc(p.id||'')+'">'+input('Product name','name',p.name,'required maxlength="160"')+input('Unit price (SGD)','price',displayPrice(p)/100||'',(p.id?'':'required ')+'type="number" min=".01" step=".01"')+'<label>Category<select name="category_key"><option value="">Automatic</option>'+productCategories.slice(1).map(([key,label])=>'<option value="'+key+'" '+(p.category_key===key?'selected':'')+'>'+esc(label)+'</option>').join('')+'</select></label>'+input('Estimated arrival','eta',p.eta,'required')+input('Photo URL','photo',p.photo||'','maxlength="1600"')+input(p.id?'Adjust remaining allocation ('+p.available+' currently available)':'Pre-order allocation','adjust',0,'required type="number" step="1"')+'<button>Save product</button></form></details>'}
 function salesSummary(){
  const sold=new Map();
  for(const o of orders.filter(o=>o.payment==='Paid'||(!o.payment&&stages(o).includes(o.stage)))){
@@ -280,7 +281,7 @@ function inventoryTable(){
  const size=8, pages=Math.max(1,Math.ceil(rows.length/size));
  inventoryPage=Math.min(inventoryPage,pages-1);
  const first=inventoryPage*size;
- return (rows.length?'<table class="inventory-table"><thead><tr><th>Product</th><th>Category</th><th>Price</th><th>Stock</th><th>Adjust stock</th></tr></thead><tbody>'+rows.slice(first,first+size).map(p=>`<tr><td><button class="inventory-name" data-inventory-edit="${esc(p.id)}">${esc(p.name)}</button><small class="inventory-mobile-category">${esc(labels.get(categoryOf(p)))}</small></td><td>${esc(labels.get(categoryOf(p)))}</td><td>${p.price==null?'$-':money(p.price)}</td><td><b>${p.available}</b></td><td><form class="stock-adjust" data-stock="${esc(p.id)}"><button name="deduct" aria-label="Deduct stock for ${esc(p.name)}" ${p.available?'':'disabled'}>−</button><input name="units" aria-label="Adjustment quantity for ${esc(p.name)}" type="number" min="1" max="99999" step="1" required value="1"><button name="increase" aria-label="Add stock for ${esc(p.name)}">+</button></form></td></tr>`).join('')+'</tbody></table>':'<p>No matching products.</p>')+
+ return (rows.length?'<table class="inventory-table"><thead><tr><th>Product</th><th>Category</th><th>Price</th><th>Stock</th><th>Adjust stock</th></tr></thead><tbody>'+rows.slice(first,first+size).map(p=>`<tr><td><button class="inventory-name" data-inventory-edit="${esc(p.id)}">${esc(p.name)}</button><small class="inventory-mobile-category">${esc(labels.get(categoryOf(p)))}</small></td><td>${esc(labels.get(categoryOf(p)))}</td><td>${listedPrice(p)}</td><td><b>${p.available}</b></td><td><form class="stock-adjust" data-stock="${esc(p.id)}"><button name="deduct" aria-label="Deduct stock for ${esc(p.name)}" ${p.available?'':'disabled'}>−</button><input name="units" aria-label="Adjustment quantity for ${esc(p.name)}" type="number" min="1" max="99999" step="1" required value="1"><button name="increase" aria-label="Add stock for ${esc(p.name)}">+</button></form></td></tr>`).join('')+'</tbody></table>':'<p>No matching products.</p>')+
  `<div class="inventory-pages"><span>${rows.length?first+1:0}–${Math.min(first+size,rows.length)} of ${rows.length}</span><button data-inventory-page="-1" ${inventoryPage?'':'disabled'}>Previous</button><button data-inventory-page="1" ${inventoryPage+1<pages?'':'disabled'}>Next</button></div>`;
 }
 function inventory(){
@@ -313,9 +314,22 @@ function walletSummary(wallet){
  return '<h2>Peekaa vouchers and rewards</h2><p>'+esc(balance)+' · '+available.length+' available</p>'+
    (rows.length?'<ul class="wallet-items">'+rows.join('')+'</ul>':'<p>No vouchers or rewards are currently available.</p>');
 }
+function paintAccount(){
+ const label=$('.account-label'), link=label.closest('a');
+ const signed=customerSignedIn(), wallet=signed && peekaaMember?.wallet;
+ const name=signed ? peekaaMember?.name?.trim().split(/\s+/)[0] || 'My account' : 'Sign in';
+ const points=wallet?.joined && !wallet.unavailable && wallet.balance!=null ? wallet.balance+' '+(wallet.unit||'points') : '';
+ label.textContent=name;
+ if(points){
+   const balance=document.createElement('small');
+   balance.textContent=points;
+   label.append(balance);
+ }
+ link.setAttribute('aria-label',signed?['My account',name,points].filter(Boolean).join(', '):'Sign in');
+}
 function memberAccount(){
  if(!live)return account();
- return '<h1>Peekaa membership</h1><section class="panel member-panel">'+(peekaaMember?
+ return '<h1>Peekaa membership</h1><section class="panel member-panel">'+(customerSignedIn()?
  '<h2>'+esc(peekaaMember.name||'Peekaa account')+'</h2>'+walletSummary(peekaaMember.wallet)+btn('Track my orders','orders')+btn('View my bag','bag')+button('Sign out of this shop','peekaa-shop-logout'):
  '<p>Use your Peekaa account to sign in or create an account. You’ll return to Saqina House when you finish.</p>'+button('Log in or sign up with Peekaa','peekaa-shop-login'))+'</section>';
 }
@@ -400,7 +414,7 @@ async function render({memberVerified=false}={}){const sequence=++renderSequence
      scheduleTracking(4000);
    }else if(placed?.stage==='Payment expired')sessionStorage.removeItem(checkoutKey);
  }
- $('.account-label').textContent=currentMember||peekaaMember?'My account':'Log In/Sign Up';
+ paintAccount();
  paintMiniBag();
  const route=location.hash.slice(1);
  if(route==='sandbox-owner')return sandboxDashboard();
@@ -428,7 +442,7 @@ document.addEventListener('change',e=>{
  if(sandbox&&e.target.name==='path')saveDraft({path:e.target.value}).catch(err=>message(err.message));
 });
 window.addEventListener('peekaa-member-returned',()=>{
- $('.account-label').textContent='My account';
+ paintAccount();
  if(location.hash==='#account'&&items().length)location.hash='bag';else render({memberVerified:true});
  message('Signed in with Peekaa');
 });
@@ -509,3 +523,4 @@ const stage='Pre-order confirmed';state.orders.unshift({purchase,id:order,total:
 await render()}catch(e){message(e.message);if(e.status===401&&live)await render()}finally{submit.disabled=false}});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js');
 await render();
+if(returned!==null)message(returned && customerSignedIn()?'Signed in with Peekaa':'Sign-in could not be confirmed. Please sign in again.');

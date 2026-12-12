@@ -30,5 +30,20 @@ test('SQN catalogue prices survive live inventory rows with pending checkout pri
     assert.equal(oil.price, null);
     assert.equal(oil.catalogOnly, true);
   }
-  assert.equal(catalog.find(product => product.id.startsWith('youxi-')).catalogPrice, undefined);
+
+});
+
+test('blank live sizes retain the original size and unpriced extra items stay out of checkout',()=>{
+ const catalog=managedCatalog([{catalog_key:'youxi-2-1',size:null,price:null},{id:'new',price:null}]);
+ assert.equal(catalog.find(p=>p.id==='youxi-2-1').size,'1L');
+ assert.equal(catalog.find(p=>p.id==='new').catalogOnly,true);
+});
+
+test('all listed prices survive missing inventory prices without enabling checkout',()=>{
+  const products=managedCatalog(menuCatalog.map(p=>({catalog_key:p.id,price:null,available:0})));
+  assert.equal(products.length,65);
+  assert.ok(products.every(p=>p.catalogOnly&&Number.isInteger(p.catalogPrice)&&p.catalogPrice>0));
+  for(const [key,amount] of Object.entries({'youxi-2-1':11900,'youxi-2-7':4700,'youxi-2-18':7900,'youxi-2-54':13500,'youxi-5-27':4700,'youxi-6-40':4700})){
+    assert.equal(products.find(p=>p.id===key).catalogPrice,amount);
+  }
 });

@@ -4,9 +4,7 @@ if (['', '#shop', '#beauty'].includes(location.hash)) {
   const poster = new Image();
   poster.fetchPriority = 'high';
   poster.src = '/cell-repair-editorial.webp';
-  if (matchMedia('(pointer: coarse) and (prefers-reduced-motion: no-preference)').matches && !navigator.connection?.saveData) {
-    new Image().src = '/oil-motion-0.webp';
-  }
+
 }
 </script>
 <link rel="stylesheet" href="/style.css"><link rel="manifest" href="/manifest.json"><link rel="apple-touch-icon" href="/icon-192.png"><link rel="stylesheet" href="/owner.css"></head>
