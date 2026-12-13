@@ -24,7 +24,7 @@ global.fetch=async(url,opts)=>{
 };
 (async()=>{
  const {default:middleware,config}=await import('data:text/javascript;base64,'+fs.readFileSync(root+'/app/middleware.js').toString('base64'));
- assert(config.matcher.includes('/saqina'));
+ assert(config.matcher.includes('/login/saqinahouse'));
  const shop=(await import('../api/member.js')).default;
  const browser=await (process.env.WEBKIT?webkit.launch({executablePath:process.env.WEBKIT_PATH}):chromium.launch({channel:'chrome'}));
  try{
@@ -48,7 +48,7 @@ global.fetch=async(url,opts)=>{
   // WebKit omits Cookie from intercepted headers. Read only the shop cookie from its browser jar.
   const shopCookie=async()=> (await context.cookies(host)).filter(c=>c.name==='__Host-saqina-member'&&c.secure&&c.httpOnly).map(c=>c.name+'='+c.value).join(';');
   if(u.origin===peek){
-   if(u.pathname==='/saqina'){
+   if(u.pathname==='/login/saqinahouse'&&!u.searchParams.has('saqina_handoff')){
      const res=middleware(new Request(req.url()));
      assert.equal(res.headers.get('location'),host+'/#saqina-sign-in');
      assert.equal(res.status,302);
@@ -56,13 +56,14 @@ global.fetch=async(url,opts)=>{
      if(process.env.WEBKIT)return route.fulfill({contentType:'text/html',body:'<script>location.replace('+JSON.stringify(res.headers.get('location'))+')</script>'});
      return route.fulfill({status:res.status,headers:Object.fromEntries(res.headers),body:''});
    }
-   if(u.pathname==='/index.html'){
+   if(u.pathname==='/login/saqinahouse'){
+     assert.equal(new URL(middleware(new Request(req.url())).headers.get('x-middleware-rewrite')).pathname,'/index.gen.html');
      providerVisits++;
      const inTab=scenario==='shared'||width<1000 || scenario==='blocked' || providerVisits>1;
      assert.equal(u.searchParams.has('saqina_challenge'),inTab);
      if(scenario==='cancel' && providerVisits===1)return route.fulfill({contentType:'text/html',body:'<script>window.close()</script>'});
    }
-   if(u.pathname==='/index.html'&&scenario==='shared'){
+   if(u.pathname==='/login/saqinahouse'&&scenario==='shared'){
      // The auth event must trigger the handoff even when the polling clock is suspended.
      return route.fulfill({contentType:'text/html',body:`<script type="module">
       import {startSaqinaReturn} from "/saqina-member-return.js";
@@ -72,7 +73,7 @@ global.fetch=async(url,opts)=>{
        onAuthStateChange(cb){setTimeout(()=>{session={user:{},access_token:"${token}"};cb('SIGNED_IN',session)},30)}
       }})</script>`});
    }
-   if(u.pathname==='/index.html')return route.fulfill({contentType:'text/html',body:'<script type="module">import {startSaqinaReturn} from "/saqina-member-return.js";startSaqinaReturn({auth:{getSession:async()=>({data:{session:{user:{},access_token:"'+token+'"}}})}})</script>'});
+   if(u.pathname==='/login/saqinahouse')return route.fulfill({contentType:'text/html',body:'<script type="module">import {startSaqinaReturn} from "/saqina-member-return.js";startSaqinaReturn({auth:{getSession:async()=>({data:{session:{user:{},access_token:"'+token+'"}}})}})</script>'});
    if(u.pathname==='/saqina-member-return.js')return route.fulfill({contentType:'text/javascript',body:fs.readFileSync(root+'/app/saqina-member-return.js')});
    if(u.pathname==='/api/saqina-membership')return respond(await call(provider,req.postDataJSON(),{origin:peek,authorization:'Bearer '+token}));
   }
@@ -104,7 +105,7 @@ global.fetch=async(url,opts)=>{
  await page.locator('.sku button[data-act="add"][data-id="youxi-2-1"]').last().click();
  await page.keyboard.press('Escape');
  await page.evaluate(()=>scrollTo(0,0));
- if(scenario==='shared')await page.goto(peek+'/saqina?next=https://example.invalid',{waitUntil:'commit'});
+ if(scenario==='shared')await page.goto(peek+'/login/saqinahouse?next=https://example.invalid',{waitUntil:'commit'});
  else {
  await page.evaluate(routeName=>location.hash=routeName,routeName);
  if(routeName==='product/youxi-2-1')await page.locator('.product-detail').waitFor();
@@ -146,7 +147,7 @@ global.fetch=async(url,opts)=>{
  await page.reload();
  await page.locator('.account-label').filter({hasText:'Demo'}).waitFor();
  if(scenario==='shared'){
-   await page.goto(peek+'/saqina');
+   await page.goto(peek+'/login/saqinahouse');
    await page.locator('.sh-welcome').waitFor();
    assert.equal(providerVisits,1);
    assert.equal(page.url(),host+'/#account');

@@ -127,7 +127,7 @@ export function openPeekaa(inThisTab=false){
   }
   reset();
   state=crypto.randomUUID();
-  const url=new URL('/index.html',provider);
+  const url=new URL('/login/saqinahouse',provider);
   url.searchParams.set('saqina_handoff',state);
   url.hash='/customer/login';
   // Tablets with a mouse can report a fine primary pointer even in mobile Safari.
