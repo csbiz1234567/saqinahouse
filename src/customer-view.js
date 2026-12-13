@@ -1,3 +1,4 @@
+import {vipEligible} from './member-pricing.js';
 import {parcelTrackingUrl} from './fulfilment.js';
 import {deliveryEstimate} from './order-progress.js';
 
@@ -26,7 +27,7 @@ export function accountView(member,walletHtml,orders,failed){
  const links=[['orders','box','My orders',failed?'Check order status':latest?'Latest order · '+orderStatus(latest):'Track deliveries and view receipts'],['wishlist','heart','Wish list','Your saved favourites'],['bag','bag','Shopping bag','Review your items']];
  return `<section class="sh-client"><div class="sh-welcome"><span class="sh-kicker">My account</span>
  <h1>${first?'Hello, '+esc(first):'Welcome back'}</h1><a href="#beauty">Continue shopping ${icon('arrow')}</a></div>
- <div class="sh-columns"><section class="sh-rewards"><h2>${icon('gift')} My rewards</h2>${walletHtml}</section>
+ <div class="sh-columns"><section class="sh-rewards"><h2>${icon('gift')} My rewards</h2>${vipEligible(member.wallet)?'<p><strong>Saqina VIP · 20% off products</strong>'+(member.wallet.membership.ends_at==='infinity'?' · Lifetime':'')+'</p>':''}${walletHtml}</section>
  <nav aria-label="My shopping">${links.map(([url,symbol,title,detail])=>`<a href="#${url}">${icon(symbol)}<span>${title}<small>${esc(detail)}</small></span>${icon('arrow')}</a>`).join('')}</nav></div>
  <button class="sh-text" data-act="peekaa-shop-logout">Sign out of this shop</button></section>`;
 }
@@ -103,7 +104,7 @@ export function memberPanel(member){
    '<b>'+Number(balance).toLocaleString('en-SG')+'</b> '+esc(wallet.unit||'points'):'Balance unavailable';
   summary='<div class="sh-tier"><span>Tier</span><strong>'+esc(tier)+'</strong></div><div class="sh-points">'+points+'</div>';
  }
- return `<div class="sh-card-face"><div class="sh-member-name">${esc(name)}</div>${summary}</div>
+ return `<div class="sh-card-face"><div class="sh-member-name">${esc(name)}</div>${summary}${vipEligible(wallet)?'<strong>Saqina VIP · 20% off products</strong>':''}</div>
  <a href="#account">${icon('gift')} My account &amp; rewards ${icon('arrow')}</a>
  <a href="#orders">${icon('box')} My orders ${icon('arrow')}</a>
  <button data-act="peekaa-shop-logout">Sign out</button>`;

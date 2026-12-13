@@ -17,6 +17,7 @@ global.fetch=async(url,opts)=>{
   return Response.json(r.data||{},{status:r.statusCode});
  }
  if(url.endsWith('/user'))return Response.json({id:'demo'});
+ if(url.endsWith('customer_paid_membership_v1323'))return Response.json({plan_id:'7e33cc99-fd24-4d97-bcfb-c2acfa515852',active:true,paid_cents:9900,starts_at:'2020-01-01',ends_at:'infinity',discount_percent:20});
  if(url.endsWith('customer_get_wallet'))return Response.json([{business:{slug:'saqina-house'},loyalty:{balance:80}}]);
  if(url.endsWith('customer_get_profile'))return Response.json({profile:{full_name:'Demo Member'}});
  return Response.json({active:[],benefits:[],tier:{label:'Gold'}});
@@ -83,7 +84,13 @@ global.fetch=async(url,opts)=>{
   const identity=req.headers()['x-saqina-identity'];
   if(scenario==='shared'&&attempts>0&&u.pathname==='/api/member'&&req.method()==='GET'&&!identity)await walletGate;
   if(u.pathname==='/api/member')return respond(await call(shop,req.postDataJSON(),{host:u.host,origin:host,'x-saqina-identity':identity,cookie:process.env.WEBKIT?await shopCookie():(await req.allHeaders()).cookie},req.method()));
-  return route.fulfill({response:await route.fetch({url:'http://127.0.0.1:4612'+u.pathname+u.search})});
+  const response=await route.fetch({url:'http://127.0.0.1:4612'+u.pathname+u.search});
+  if(u.searchParams.get('action')==='catalog'){
+   const data=await response.json();
+   for(const p of data.products)p.price=p.catalog_key==='sqn-cell-repair'?19800:5500;
+   return route.fulfill({json:data});
+  }
+  return route.fulfill({response});
  });
  await page.goto(host+'/#beauty',{waitUntil:'domcontentloaded'});
  await page.locator('.sku').first().waitFor();
@@ -121,9 +128,13 @@ global.fetch=async(url,opts)=>{
  await page.locator('.account-label').filter({hasText:'80 points'}).waitFor();
  if(scenario==='shared'){
    assert.match(await page.locator('#member-panel').innerText(),/Gold/);
+   assert.match(await page.locator('#member-panel').innerText(),/20% off products/);
    await page.keyboard.press('Escape');
    assert.equal(await page.locator('#member-panel').isVisible(),false);
  }
+ if(routeName==='beauty')assert.equal(await page.locator('.sku .price').filter({hasText:'20% off'}).count(),65);
+ if(routeName==='bag')assert.match(await page.locator('main').innerText(),/VIP · 20% off/);
+ if(routeName.startsWith('product/'))assert.match(await page.locator('.product-detail .price').innerText(),/20% off/);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  assert.equal(await page.locator('#count').textContent(),'1');
  assert.equal(page.url(),host+'/#'+routeName);

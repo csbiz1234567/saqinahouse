@@ -1,3 +1,4 @@
+import {productOffer,merchandiseTotal,unitPrice} from '../src/member-pricing.js';
 import {randomUUID} from 'node:crypto';
 import {productDelivery} from '../src/fulfilment.js';
 import {customerProgress} from './customer-progress.js';
@@ -21,20 +22,27 @@ export async function memberCheckout({sql,stripe,webhookSecret,origin,expirePaym
   const destination=b.method==='Delivery'?typeof b.destination==='string'&&b.destination.length<=300?b.destination.trim():fail('Check delivery details.'):settings.pickup;
   if(!destination||!settings.returns)fail('Fulfilment details are incomplete.');
   await tx`select set_config('shop.reason',${'Reserve '+id},true)`;
-  const items=[];let subtotal=0;
+  const items=[];
   for(const i of [...b.items].sort((a,c)=>String(a.id).localeCompare(String(c.id)))){
    const qty=integer(i.qty,1,99);
    const [p]=await tx`update saqina.products set reserved=reserved+${qty} where visible and (id::text=${i.id} or catalog_key=${i.id}) and price is not null and available>=${qty} returning *`;
    if(!p)fail('Availability changed. Refresh your bag.');
    if(items.some(x=>x.id===p.id))fail('Combine duplicate items.');
    const {eta,leadTime}=productDelivery(p);
-   items.push({id:p.id,catalog_key:p.catalog_key,name:p.name,photo:p.photo,size:p.size,variant:p.variant,price:p.price,eta,qty,leadTime,shipping:'Items may ship separately'});subtotal+=p.price*qty;
+   items.push({id:p.id,catalog_key:p.catalog_key,name:p.name,photo:p.photo,size:p.size,variant:p.variant,price:p.price,eta,qty,leadTime,shipping:'Items may ship separately'});
   }
-  const total=Math.round(subtotal*(100-settings.discount)/100)+(b.method==='Delivery'?settings.rate:0);
+  const offer=productOffer(settings,member.wallet);
+  const total=merchandiseTotal(items,offer)+(b.method==='Delivery'?settings.rate:0);
   if(total<50)fail('Order total must be at least S$0.50.');
   if(total!==b.total)fail('Pricing changed. Refresh and review the total.');
+  if(offer.vip){
+   for(const item of items){
+    item.listPrice=item.price;
+    item.price=unitPrice(item.price,offer);
+   }
+  }
   // Both ownership fields come from the server-verified Peekaa identity, never the browser.
-  await tx`insert into saqina.orders(id,buyer,buyer_email,peekaa_member,items,total,method,destination,terms) values(${id},${idMember},${null},${idMember},${tx.json(items)},${total},${b.method},${destination},${tx.json(settings)})`;
+  await tx`insert into saqina.orders(id,buyer,buyer_email,peekaa_member,items,total,method,destination,terms) values(${id},${idMember},${null},${idMember},${tx.json(items)},${total},${b.method},${destination},${tx.json(offer.vip?{...settings,discount:offer.percent,discountSource:'Saqina VIP'}:settings)})`;
   return total;
  });
  let session;
@@ -46,7 +54,7 @@ export async function customerAction(req,res,options){
  if(!['customer-orders','customer-subscribe','checkout'].includes(action))return false;
  if(req.method!==(action==='customer-orders'?'GET':'POST'))fail('Method unavailable.',405);
  if(req.method==='POST')sameOrigin(req);
- const member=await verifyMember(req,{identityOnly:true});const id=memberId(member);
+ const member=await verifyMember(req,{identityOnly:action!=='checkout'});const id=memberId(member);
  if(!sql)fail('Shop connection pending.',503);
  if(action==='customer-orders')res.json({orders:await memberOrders(sql,member)});
  else if(action==='checkout')res.json(await memberCheckout(options,member,body));
