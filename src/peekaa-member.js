@@ -2,6 +2,20 @@ const provider='https://www.peekaa.asia';
 const canonical=location.origin==='https://saqinahouse.com';
 let popup, state, timer, pending;
 const timeout=()=>AbortSignal.timeout(20000);
+// The exchange only sets a session cookie. Repeat a transient failure once
+// with the same proof. Never retry rejected credentials or change identities.
+async function confirmSession(options,canRetry=()=>true){
+  const send=()=>fetch('/api/member',{...options,signal:timeout()});
+  let response;
+  try{
+    response=await send();
+    if(![502,503,504].includes(response.status))return response;
+  }catch(error){
+    if(!(error instanceof TypeError || error.name==='TimeoutError'))throw error;
+  }
+  if(!canRetry())throw Error('Sign-in superseded');
+  return send();
+}
 let revision=0;
 export let member=null;
 export let verified=false;
@@ -9,7 +23,9 @@ export function invalidateMember(){revision++;member=null;verified=false}
 export async function readMember(identityOnly=false) {
   const request=++revision;
   try {
-    const r=await fetch('/api/member',{cache:'no-store',signal:timeout(),headers:identityOnly?{'X-Saqina-Identity':'1'}:{}});
+    const r=identityOnly
+      ? await confirmSession({cache:'no-store',headers:{'X-Saqina-Identity':'1'}},()=>request===revision)
+      : await fetch('/api/member',{cache:'no-store',signal:timeout()});
     if(!r.ok) throw Error();
     const data=await r.json();
     if(request===revision){member=data.member;verified=Boolean(member)}
@@ -79,13 +95,13 @@ function feedback(text,retry=false){
 }
 const attemptKey='saqina-login-attempt';
 const hex=bytes=>Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
-async function sameTab(url){
+async function sameTab(url,renewed=false){
   pending=true;
   feedback('Opening Peekaa…');
   try{
     const verifier=hex(crypto.getRandomValues(new Uint8Array(32)));
     const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier));
-    sessionStorage.setItem(attemptKey,JSON.stringify({state,verifier,route:location.hash,until:Date.now()+15*60000}));
+    sessionStorage.setItem(attemptKey,JSON.stringify({state,verifier,renewed,route:location.hash,until:Date.now()+15*60000}));
     url.searchParams.set('saqina_challenge',hex(new Uint8Array(digest)));
     location.assign(url.href);
   }catch{
@@ -108,9 +124,16 @@ export async function finishReturn(){
     if(!attempt || attempt.state!==returned)return false;
     sessionStorage.removeItem(attemptKey);
     if(attempt.route?.startsWith('#'))history.replaceState(null,'',attempt.route);
-    if(attempt.until<Date.now() || !code || code==='error')return false;
+    if(!code || code==='error' || !Number.isFinite(attempt.until))return false;
+    if(attempt.until<=Date.now()){
+      // A long pause on the login screen can outlive the initiating tab's proof.
+      // Discard it completely and start at most one fresh challenge.
+      if(!canonical || attempt.renewed)return false;
+      await openPeekaa(true,true);
+      return null;
+    }
     document.querySelector('#main').textContent='Confirming your Peekaa sign-in…';
-    const r=await fetch('/api/member',{method:'POST',signal:timeout(),headers:{'Content-Type':'application/json'},
+    const r=await confirmSession({method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({code,verifier:attempt.verifier})});
     return r.ok && ((await r.json()).member?.id || false);
   }catch{return false;}
@@ -118,7 +141,7 @@ export async function finishReturn(){
 export function returnProblem(){
   feedback('We couldn’t confirm your sign-in. Your bag is saved.',true);
 }
-export function openPeekaa(inThisTab=false){
+export function openPeekaa(inThisTab=false,renewed=false){
   if(pending)return;
   if(popup && !popup.closed){
     popup.focus();
@@ -131,12 +154,12 @@ export function openPeekaa(inThisTab=false){
   url.searchParams.set('saqina_handoff',state);
   url.hash='/customer/login';
   // Tablets with a mouse can report a fine primary pointer even in mobile Safari.
-  if(canonical && (inThisTab || navigator.maxTouchPoints>0 || matchMedia('(pointer: coarse)').matches))return sameTab(url);
+  if(canonical && (inThisTab || navigator.maxTouchPoints>0 || matchMedia('(pointer: coarse)').matches))return sameTab(url,renewed);
   const left=Math.round(screenX+(outerWidth-520)/2);
   const top=Math.max(0,Math.round(screenY+(outerHeight-760)/2));
   popup=window.open(url.href,'_blank',`popup,width=520,height=760,left=${left},top=${top}`);
   if(!popup){
-    if(canonical)return sameTab(url);
+    if(canonical)return sameTab(url,renewed);
     reset();
     feedback('Allow pop-ups for Saqina House, then try again.',true);
     return;

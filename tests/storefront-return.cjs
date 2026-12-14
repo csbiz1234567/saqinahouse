@@ -30,16 +30,21 @@ global.fetch=async(url,opts)=>{
  try{
  for(const [width,routeName,scenario] of [
    [390,'beauty','normal'],[820,'product/youxi-2-1','normal'],
-   [1366,'account','normal'],[1366,'bag','blocked'],[390,'bag','retry'],
+   [1366,'account','normal'],[1366,'bag','blocked'],[390,'bag','retry'],[390,'bag','transient'],[390,'bag','rejected'],[390,'bag','identity'],[390,'bag','expiredAttempt'],
    [1366,'orders','cancel'],[390,'orders','normal'],[390,'account','shared'],[1366,'account','shared']
  ]){
  let releaseWallet;
  const walletGate=new Promise(resolve=>{releaseWallet=resolve});
- let providerVisits=0, popupCount=0, attempts=0;
+ let providerVisits=0, popupCount=0, attempts=0, identityReads=0;
  const context=await browser.newContext({viewport:{width,height:900},hasTouch:width<1000,isMobile:width<1000,serviceWorkers:'block'});
  const page=await context.newPage();
  page.setDefaultTimeout(8500);
  context.on('page',()=>popupCount++);
+ if(scenario==='expiredAttempt')await page.addInitScript(()=>{
+   if(location.origin!=='https://saqinahouse.com'||!location.hash.startsWith('#saqina-return='))return;
+   const key='saqina-login-attempt', attempt=JSON.parse(sessionStorage.getItem(key));
+   if(!attempt.renewed)sessionStorage.setItem(key,JSON.stringify({...attempt,until:Date.now()-1}));
+ });
  if(scenario==='blocked')await page.addInitScript(()=>{window.open=()=>null});
  page.on('pageerror',e=>console.error(e.message));
  await context.route('**/*',async route=>{
@@ -80,9 +85,11 @@ global.fetch=async(url,opts)=>{
   if(u.origin!==host)return route.abort();
   if(u.pathname==='/api/member' && req.method()==='POST'){
     attempts++;
-    if(scenario==='retry'&&attempts===1)return route.fulfill({status:503,json:{}});
+    if(scenario==='rejected'&&attempts===1)return route.fulfill({status:401,json:{}});
+    if((scenario==='retry'&&attempts<=2)||(scenario==='transient'&&attempts===1))return route.fulfill({status:503,json:{}});
   }
   const identity=req.headers()['x-saqina-identity'];
+  if(scenario==='identity'&&attempts>0&&u.pathname==='/api/member'&&identity&&++identityReads===1)return route.fulfill({status:503,json:{}});
   if(scenario==='shared'&&attempts>0&&u.pathname==='/api/member'&&req.method()==='GET'&&!identity)await walletGate;
   if(u.pathname==='/api/member')return respond(await call(shop,req.postDataJSON(),{host:u.host,origin:host,'x-saqina-identity':identity,cookie:process.env.WEBKIT?await shopCookie():(await req.allHeaders()).cookie},req.method()));
   const response=await route.fetch({url:'http://127.0.0.1:4612'+u.pathname+u.search});
@@ -112,8 +119,9 @@ global.fetch=async(url,opts)=>{
  const login=['bag','account','orders'].includes(routeName)?'[data-act="peekaa-shop-login"]':'.utility a[href="#account"]';
  await page.locator(login).first().click();
  }
- if(scenario==='retry'||scenario==='cancel'){
+ if(['retry','rejected','cancel'].includes(scenario)){
    await page.locator('#peekaa-feedback button').first().waitFor();
+   assert.equal(attempts,scenario==='retry'?2:scenario==='rejected'?1:0);
    assert.equal(await page.locator('.account-label').innerText(),'Sign in');
    assert.equal(await page.locator('#count').textContent(),'1');
    await page.getByRole('button',{name:'Continue in this tab'}).click();
@@ -125,6 +133,9 @@ global.fetch=async(url,opts)=>{
    await page.getByText('Loading your rewards…').first().waitFor();
    assert.equal(page.url(),host+'/#account');
  }
+ if(scenario==='expiredAttempt'){assert.equal(providerVisits,2);assert.equal(attempts,1)}
+ if(scenario==='transient')assert.equal(attempts,2);
+ if(scenario==='identity')assert.equal(identityReads,2);
  releaseWallet();
  await page.locator('.account-label').filter({hasText:'80 points'}).waitFor();
  if(scenario==='shared'){
