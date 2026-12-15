@@ -1,0 +1,113 @@
+const {chromium}=require('playwright'),assert=require('node:assert/strict');
+const host='http://127.0.0.1:4655';
+(async()=>{
+ const b=await chromium.launch({channel:'chrome'});
+ try{
+  for(const width of [390,768,1440]){
+   const p=await b.newPage({viewport:{width,height:920},isMobile:width<800,hasTouch:width<800});
+   p.setDefaultTimeout(4200);
+   const errors=[];
+   p.on('pageerror',e=>errors.push(e.message));
+   await p.goto(host+'/facials.html');
+   await p.waitForURL(host+'/#facials');
+   await p.locator('#pn').waitFor();
+   await p.evaluate(()=>window.shopDocument=document);
+   assert.equal(await p.locator('article a[href^="https://wa.me/6582187571"]').count(),4);
+   assert.equal(await p.locator('#packages a[href^="https://www.peekaa.asia"]').count(),1);
+   assert.match(await p.locator('#packages').innerText(),/separate services/);
+   await p.screenshot({path:'/tmp/facial-'+width+'.png',fullPage:true});
+   assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth && document.images[0].naturalWidth>0));
+   for(const [hash,id] of Object.entries({sensitive:'raspberry',dry:'pn',tone:'pn',lines:'pn',radiance:'perfect',offer:'derma'})){
+    await p.locator('#finder a[href="#facials/'+hash+'"]').click();
+    await p.locator('#finder a[aria-current=true][href="#facials/'+hash+'"]').waitFor();
+    await p.locator('#'+id+':visible').waitFor();
+    assert.equal(await p.locator('article:visible').count(),1);
+   }
+   await p.locator('#finder a[href="#facials/finder"]').click();
+   await p.locator('#pn:visible').waitFor();
+   assert.equal(await p.locator('article:visible').count(),4);
+   await p.locator('#pn [data-act=facial-add]').click();
+   await p.locator('#mini-bag .facial-requests').waitFor();
+   await p.locator('[data-close]').click();
+   await p.locator('#pn .facial-pair [data-act=add]').click();
+   await p.locator('#mini-bag .bag-line').waitFor();
+   assert.equal(await p.locator('#count').innerText(),'2');
+   await p.locator('[data-close]').click();
+   await p.locator('.facial-nav a[href="#shop"]').first().click();
+   await p.locator('.facial-banner').waitFor({state:'attached'});
+   await p.locator('.service-strip a[href="#facials"]').click();
+   await p.locator('#pn').waitFor();
+   assert(await p.evaluate(()=>window.shopDocument===document));
+   await p.locator('#bag-toggle').click();
+   await p.locator('#mini-bag .facial-requests').waitFor();
+   assert.equal(await p.locator('#mini-bag progress').getAttribute('value'),'7100');
+   await p.screenshot({path:'/tmp/facial-bag-'+width+'.png'});
+   await p.locator('#mini-bag [data-act=facial-remove]').click();
+   await p.locator('#mini-bag [data-act=remove]').click();
+   await p.locator('#count').waitFor({state:'hidden'});
+   await p.locator('[data-close]').click();
+   await p.locator('#pn a[href*="category"]').click();
+   await p.locator('.sku h3 a').first().click();
+   await p.locator('.product-detail .facial-note').waitFor();
+   await p.goto(host+'/#product/sqn-lumiere');
+   await p.getByRole('heading',{name:'Lumière Face Oil'}).waitFor();
+   await p.locator('.product-detail [data-act=add]').click();
+   const meter=p.locator('#mini-bag progress');
+   await meter.waitFor();
+   assert.equal(await meter.getAttribute('value'),'12800');
+   for(let n=0;n<3;n++)await p.locator('#mini-bag [data-act=add]').click();
+   assert.equal(await meter.getAttribute('value'),'50000');
+   await p.locator('#mini-bag [data-act=minus]').click();
+   assert.equal(await meter.getAttribute('value'),'38400');
+   await p.locator('#mini-bag .view-bag').click();
+   await p.locator('main progress[value="38400"]').waitFor();
+   await p.locator('main .facial-note a').click();
+   await p.locator('#derma:visible').waitFor();
+   await p.locator('.facial-nav a[href="#bag"]').first().click();
+   await p.locator('main progress[value="38400"]').waitFor();
+   await p.goto(host+'/facials.html#dry');
+   await p.locator('#pn:visible').waitFor();
+   await p.locator('#raspberry').waitFor({state:'hidden'});
+   await p.locator('#pn [data-act=facial-add]').click();
+   await p.locator('#mini-bag .view-bag').click();
+   await p.locator('main .facial-requests').waitFor();
+   assert.equal(await p.locator('main progress').getAttribute('value'),'38400');
+   await p.locator('main [data-act=facial-remove]').click();
+   await p.locator('main .facial-requests').waitFor({state:'detached'});
+   assert.deepEqual(errors,[]);
+   // Match the current zero-availability catalogue without touching production.
+   const saved=await b.newPage({viewport:{width,height:920},isMobile:width<800,hasTouch:width<800});
+   saved.setDefaultTimeout(5000);
+   saved.on('pageerror',e=>errors.push(e.message));
+   await saved.route('**/api/shop?action=catalog',async route=>{
+    const response=await route.fetch();
+    const json=await response.json();
+    for(const product of json.products) product.available=0;
+    await route.fulfill({response,json});
+   });
+   await saved.goto(host+'/#facials');
+   const save=saved.locator('.facial-pair [data-act=add]');
+   await save.first().waitFor();
+   assert.deepEqual(await save.allTextContents(),Array(4).fill('Save to bag'));
+   await save.first().click();
+   await saved.locator('#mini-bag .bag-line').waitFor();
+   await saved.locator('#mini-bag .view-bag').click();
+   await saved.getByText(/Remove unavailable items/).waitFor();
+   assert.equal(await saved.locator('main progress,#checkout').count(),0);
+   await saved.goBack();
+   await saved.locator('#pn').waitFor();
+   assert.equal(await saved.locator('#count').innerText(),'1');
+   await saved.locator('#pn [data-act=facial-add]').click();
+   await saved.locator('#mini-bag [data-act=remove]').click();
+   await saved.locator('#mini-bag .view-bag').click();
+   await saved.locator('main .facial-requests').waitFor();
+   assert.equal(await saved.locator('#checkout').count(),0);
+   await saved.locator('main [data-act=facial-remove]').click();
+   await saved.locator('main').getByText('Your bag is empty.',{exact:true}).waitFor();
+   assert.deepEqual(errors,[]);
+   await saved.close();
+   console.log(width,'passed in-stock and zero-stock flows');
+   await p.close();
+  }
+ }finally{await b.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})

@@ -72,7 +72,6 @@ def render(src,web=False):
 <tr><td align="center" style="padding:20px 18px;font:13px/21px Arial;color:#684e50">Saqina House &nbsp; · &nbsp; Singapore &nbsp; · &nbsp; Prices in SGD<br>{end}</td></tr></table>
 <!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>'''
 
-(public/'facials.html').write_text(render(photo,True))
 (folder/'email.html').write_text(render(photo))
 plain=subject+'\n\n'+'\n\n'.join(f'{name} — S${price} '+('first trial' if price==398 else 'per session')+f'\n{focus}. {desc} {note}\n{chat(msg)}' for focus,name,price,desc,note,msg in offers)+f'\n\nWhatsApp +65 8218 7571\n{ask}\nShop skincare {shop}\nSaqina House · Singapore\nTo unsubscribe, reply with “Unsubscribe”.'
 email=EmailMessage(policy=SMTP)

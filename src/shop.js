@@ -1,3 +1,5 @@
+import {isFacial,facialView,updateFinder,requests,requestSummary,setRequest} from './facials.js';
+import {facialPrompt,offerMeter} from './facial-offer.js';
 import {productOffer,merchandiseTotal,unitPrice} from './member-pricing.js';
 import {memberPanel,orderCard,accountView,ordersView,signInView} from './customer-view.js';
 import {deliveryProgress,deliveryEstimate,trackingRoute} from './order-progress.js';
@@ -73,10 +75,20 @@ function productPrice(p){
 }
 const bagPrice=p=>currentOffer().vip&&!p.catalogOnly?money(unitPrice(p.price,currentOffer())):listedPrice(p);
 const productUrl=p=>'#product/'+encodeURIComponent(p.id);
+function facialStore(){
+ return facialView(id=>{
+   const p=state.products.find(item=>item.id===id);
+   if(!p)return '';
+   return `<div class="facial-pair"><small>Skincare to explore</small>
+     <a href="${productUrl(p)}">${esc(p.name)}</a> · ${productPrice(p)}
+     ${savedOnly(p)?'<p>'+esc(availability(p))+' · Save for later only.</p>':''}
+     ${addButton(p)}</div>`;
+ });
+}
 function productDetail(id){
  const p=state.products.find(item=>item.id===id);
  if(!p)return '<h1>Product unavailable</h1>'+btn('Browse beauty products','beauty');
- return `<a href="#beauty">Beauty Products</a><article class="product-detail"><div>${p.photo?'<product-hover><span><img src="'+esc(p.photo)+'" alt="'+esc(p.name)+'"></span></product-hover>':''}</div><div><strong>Saqina House</strong><h1>${esc(p.name)}</h1><p>${esc([p.size,p.variant,p.description].filter(Boolean).join(' · '))}</p><p class="price">${productPrice(p)}</p>${p.catalogOnly?'<p>'+esc([p.brand,p.size].filter(Boolean).join(' · '))+'</p><p>From the November 2026 collection. Product details and availability are being confirmed.</p>':''}<p>${esc(availability(p))}${savedOnly(p)?' · Save for later. Checkout is unavailable.':' · '+p.available+' available'}</p>${addButton(p)}${policies()}</div></article>`;
+ return `<a href="#beauty">Beauty Products</a><article class="product-detail"><div>${p.photo?'<product-hover><span><img src="'+esc(p.photo)+'" alt="'+esc(p.name)+'"></span></product-hover>':''}</div><div><strong>Saqina House</strong><h1>${esc(p.name)}</h1><p>${esc([p.size,p.variant,p.description].filter(Boolean).join(' · '))}</p><p class="price">${productPrice(p)}</p>${p.catalogOnly?'<p>'+esc([p.brand,p.size].filter(Boolean).join(' · '))+'</p><p>From the November 2026 collection. Product details and availability are being confirmed.</p>':''}<p>${esc(availability(p))}${savedOnly(p)?' · Save for later. Checkout is unavailable.':' · '+p.available+' available'}</p>${facialPrompt(p)}${addButton(p)}${policies()}</div></article>`;
 }
 const savedKey=live?'saqina-saved-live':'saqina-saved-preview';
 const savedIds=()=>JSON.parse(localStorage.getItem(savedKey)||'[]');
@@ -108,6 +120,7 @@ function shop(){
  <p>${discount?discount+'% off the collection':'Earn rewards on eligible beauty orders.'}</p><a href="#beauty">Shop beauty</a></div>
  <img src="/youxi-4-19.png" alt="YOUXI serum"></section>`;
  return (promo?banner:key==='all'&&state.products.some(p=>p.id==='sqn-cell-repair')?opening():'')+`<section class="collection" id="collection"><div class="intro"><h1>${heading}</h1><p>${list.length} products</p><p>${promo?(discount?'Explore the current offer.':'There are no active price promotions.'):'Explore the pre-order collection.'}</p></div>
+ ${key==='all'&&!promo?'<a class="facial-banner" href="#facials"><img src="/facial-ritual.jpg" alt=""><span>Facial treatments from S$98<small>Find my facial →</small></span></a>':''}
  ${filters}${promo&&!discount?'<a class="browse" href="#beauty">Browse beauty products</a>':(state.products.length?(list.length?products(list):'<p>No products in this category yet.</p>'):'<p>The first collection is on its way.</p>')}</section>`+(promo?'':banner)+policies();
 }
 function quantityControls(p){
@@ -120,15 +133,15 @@ function paintMiniBag(){
    control.hidden=!quantity;
    control.querySelector('output').textContent=quantity;
  });
- const lines=items(), count=lines.reduce((sum,p)=>sum+bag[p.id],0);
+ const lines=items(), count=requests().length+lines.reduce((sum,p)=>sum+bag[p.id],0);
  $('#count').textContent=count;$('#count').hidden=!count;
  $('#bag-toggle').setAttribute('aria-label','Shopping bag, '+count+(count===1?' item':' items'));
  patchHTML($('#mini-bag'),'<div class="bag-heading"><strong>Bag</strong><button type="button" data-close aria-label="Close bag">×</button></div>'+
- (count?'<div class="bag-lines">'+lines.map(p=>`<article class="bag-line" data-product-id="${esc(p.id)}">${p.photo?'<img src="'+esc(p.photo)+'" alt="">':'<span></span>'}
+ requestSummary()+(lines.length?'<div class="bag-lines">'+lines.map(p=>`<article class="bag-line" data-product-id="${esc(p.id)}">${p.photo?'<img src="'+esc(p.photo)+'" alt="">':'<span></span>'}
  <div><strong>${esc(p.brand||'Saqina House')}</strong><span>${esc(p.name)}</span>${pendingItem(p)?'<small style="display:block;color:#834c40">'+esc(availability(p))+'</small>':''}${!p.catalogOnly && displayPrice(p)!=null?'<small>'+bagPrice(p)+' each</small>':''}</div>
  <div class="line-end"><strong>${p.catalogOnly?listedPrice(p):money((currentOffer().vip?unitPrice(p.price,currentOffer()):p.price)*bag[p.id])}</strong>${quantityControls(p)}
  <button class="remove" data-act="remove" data-id="${esc(p.id)}" aria-label="Remove ${esc(p.name)}"><i aria-hidden="true"></i></button></div></article>`).join('')+'</div>'+
- '<div class="shipping">'+(lines.some(pendingItem)?'Saved in your bag. Unavailable items can’t be checked out.':state.settings.rate?'Delivery · '+money(state.settings.rate):'Free delivery')+'</div><div class="bag-summary"><strong>Subtotal'+(currentOffer().vip?' · VIP 20% off':state.settings.discount?' after discount':'')+'</strong><strong>'+(lines.some(p=>p.catalogOnly)?'Pending availability':money(total('Pickup')))+'</strong><a class="view-bag" href="#bag">View Bag</a></div>':'<p class="empty">Your bag is empty.</p>'));
+ offerMeter(lines,bag,currentOffer(),money)+'<div class="shipping">'+(lines.some(pendingItem)?'Saved in your bag. Unavailable items can’t be checked out.':state.settings.rate?'Delivery · '+money(state.settings.rate):'Free delivery')+'</div><div class="bag-summary"><strong>Subtotal'+(currentOffer().vip?' · VIP 20% off':state.settings.discount?' after discount':'')+'</strong><strong>'+(lines.some(p=>p.catalogOnly)?'Pending availability':money(total('Pickup')))+'</strong><a class="view-bag" href="#bag">View Bag</a></div>':count?'<a class="view-bag" href="#bag">View Bag</a>':'<p class="empty">Your bag is empty.</p>'));
 }
 function openBag(open){
  $('#mini-bag').hidden=!open;$('#bag-toggle').setAttribute('aria-expanded',String(open));
@@ -259,7 +272,8 @@ function sandboxBag(){
 function refreshBag(){patchHTML(main,cart(),{preserve:items().length?['#checkout']:[]});if(!$('#destination')?.children.length)fulfil();else if($('#checkout'))updateTotal($('#checkout').elements.namedItem('method').value);paintMiniBag()}
 function cart(){
  const wallet=peekaaMember&&peekaaVerified ? walletSummary(peekaaMember.wallet) : '<p>Peekaa sign-in is required to place an order.</p>';
- return '<h1>Your bag</h1>'+(live&&!customerSignedIn()&&items().some(pendingItem)?button('Sign in to see member prices','peekaa-shop-login'):'')+(currentOffer().vip&&items().length?'<p><strong>VIP · 20% off products</strong> · You save '+money(items().reduce((sum,p)=>sum+(p.price-unitPrice(p.price,currentOffer()))*bag[p.id],0))+'</p>':'')+(live&&!customerSignedIn()&&items().length&&!items().some(pendingItem)?checkoutGate():'')+(live&&!items().some(pendingItem)?'<section class="bag-wallet">'+wallet+'</section>':'')+bagContents();
+ if(!items().length && requests().length)return '<h1>Your bag</h1>'+requestSummary()+btn('Continue shopping','beauty');
+ return '<h1>Your bag</h1>'+requestSummary()+offerMeter(items(),bag,currentOffer(),money)+(live&&!customerSignedIn()&&items().some(pendingItem)?button('Sign in to see member prices','peekaa-shop-login'):'')+(currentOffer().vip&&items().length?'<p><strong>VIP · 20% off products</strong> · You save '+money(items().reduce((sum,p)=>sum+(p.price-unitPrice(p.price,currentOffer()))*bag[p.id],0))+'</p>':'')+(live&&!customerSignedIn()&&items().length&&!items().some(pendingItem)?checkoutGate():'')+(live&&!items().some(pendingItem)?'<section class="bag-wallet">'+wallet+'</section>':'')+bagContents();
 }
 function bagContents(){if(cfg.voucherTest&&bag[testItem.id])return sandboxBag();
  if(items().some(pendingItem))return '<p>Saved in your bag. Remove unavailable items or reduce quantities before checkout.</p>'+
@@ -503,7 +517,7 @@ async function render({memberVerified=false}={}){const sequence=++renderSequence
  const route=location.hash.slice(1);
  document.body.classList.toggle('sh-member',live&&(['orders','account','peekaa-checkout'].includes(route)||route.startsWith('test-order/')));
  if(route==='sandbox-owner')return sandboxDashboard();
- main.onclick=main.oninput=main.onchange=null;document.body.classList.toggle('owner-view',route==='owner'&&admin);const markup=route==='bag'?cart():route==='owner'?(admin&&live?null:ownerPage()):cfg.voucherTest&&route.startsWith('test-order/')?null:route==='orders'?customerOrders():route==='store-access'?account():(route==='account'||route==='peekaa-checkout')?memberAccount():route==='wishlist'||route.startsWith('search/')?productList(route):route.startsWith('product/')?productDetail(decodeURIComponent(route.slice(8))):shop();if(markup!==null)patchHTML(main,markup);if(cfg.voucherTest&&route.startsWith('test-order/')){
+ main.onclick=main.oninput=main.onchange=null;document.body.classList.toggle('owner-view',route==='owner'&&admin);const markup=isFacial(location.hash)?facialStore():route==='bag'?cart():route==='owner'?(admin&&live?null:ownerPage()):cfg.voucherTest&&route.startsWith('test-order/')?null:route==='orders'?customerOrders():route==='store-access'?account():(route==='account'||route==='peekaa-checkout')?memberAccount():route==='wishlist'||route.startsWith('search/')?productList(route):route.startsWith('product/')?productDetail(decodeURIComponent(route.slice(8))):shop();if(markup!==null)patchHTML(main,markup);if(isFacial(location.hash))updateFinder(true);if(cfg.voucherTest&&route.startsWith('test-order/')){
    const id=route.slice(11);
    const o=customerSignedIn()?sandboxOrders.find(o=>o.id===id):null;
    patchHTML(main,customerSignedIn()?'<section class="sh-client"><a class="sh-back" href="#orders">← My orders</a><div class="sh-top"><h1>Test receipt</h1>'+button('Refresh tracking','refresh-tracking')+'</div><p>Simulation only. No real payment or delivery.</p>'+(o?sandboxReceipt(o):'<p>This order is not available in this Peekaa account.</p>')+'</section>':signInView(true));
@@ -518,8 +532,15 @@ async function render({memberVerified=false}={}){const sequence=++renderSequence
  if(sandbox&&route==='account'&&currentMember){const el=$('#wallet-balance');const w=await peekaa('wallet',{});el.textContent='Peekaa wallet · '+w.balance+' '+w.unit;}if(route==='collection')$('#collection')?.scrollIntoView();
  if(trackingRoute(location.hash)&&!receiptTimer)scheduleTracking();
  }catch(e){if(trackingRoute(location.hash))scheduleTracking();if(sequence!==renderSequence)return;if(main.children.length)message(e.message);else main.textContent=e.message}}
-$('#category-menu').innerHTML=[...productCategories,['professional','Professional care']].map(([key,label])=>'<a href="'+(key==='all'?'#beauty':'#category/'+key)+'">'+label+'</a>').join('');
-window.addEventListener('hashchange',()=>{if(location.hash==='#saqina-sign-in'){location.reload();return}if(['#account','#orders'].includes(location.hash)||document.body.classList.contains('sh-member'))window.scrollTo(0,0);openBag(false);$('.browse-menu').open=false;render()});window.addEventListener('focus',()=>{if((trackingRoute(location.hash)||location.hash==='#owner')&&!document.activeElement?.closest('form'))render()});
+$('#category-menu').innerHTML='<a href="#facials">Facial treatments</a>'+[...productCategories,['professional','Professional care']].map(([key,label])=>'<a href="'+(key==='all'?'#beauty':'#category/'+key)+'">'+label+'</a>').join('');
+window.addEventListener('hashchange',event=>{
+ if(isFacial(new URL(event.oldURL).hash)){
+  window.scrollTo(0,0);
+  if(isFacial(location.hash)&&main.querySelector('.facials')){
+   openBag(false);$('.browse-menu').open=false;updateFinder(true);return;
+  }
+ }
+ if(location.hash==='#saqina-sign-in'){location.reload();return}if(['#account','#orders'].includes(location.hash)||document.body.classList.contains('sh-member'))window.scrollTo(0,0);openBag(false);$('.browse-menu').open=false;render()});window.addEventListener('focus',()=>{if((trackingRoute(location.hash)||location.hash==='#owner')&&!document.activeElement?.closest('form'))render()});
 document.addEventListener('input',e=>{if(e.target.id==='inventory-search'){inventorySearch=e.target.value;inventoryPage=0;patchHTML($('#inventory-results'),inventoryTable());return}if(sandbox&&e.target.name==='destination')saveDraft({destination:e.target.value}).catch(err=>message(err.message))});
 document.addEventListener('change',e=>{
  if(e.target.id==='inventory-category'){inventoryCategory=e.target.value;inventoryPage=0;patchHTML($('#inventory-results'),inventoryTable());return}
@@ -532,7 +553,8 @@ window.addEventListener('peekaa-rewards-ready',()=>{
  if(!state||!bag)return;
  paintMiniBag();
  const route=location.hash.slice(1);
- if(route==='bag')refreshBag();
+ if(isFacial(location.hash)){patchHTML(main,facialStore());updateFinder()}
+ else if(route==='bag')refreshBag();
  else if(route.startsWith('product/'))patchHTML(main,productDetail(decodeURIComponent(route.slice(8))));
  else if(route==='wishlist'||route.startsWith('search/'))patchHTML(main,productList(route));
  else if(main.querySelector('.shelf'))patchHTML(main,shop());
@@ -560,7 +582,15 @@ document.addEventListener('click',async e=>{
    patchHTML(main,ownerPage());return;
  }
  const t=e.target.closest('[data-act]');if(!t)return;const {act,id}=t.dataset;
-if(act==='remove-voucher'){
+if(act==='facial-add'||act==='facial-remove'){
+  setRequest(id,act==='facial-add');
+  updateFinder();
+  paintMiniBag();
+  if(location.hash==='#bag')refreshBag();
+  if(act==='facial-add')openBag(true);
+  return;
+ }
+ if(act==='remove-voucher'){
    sessionStorage.removeItem(voucherKey);
    $('#test-voucher').outerHTML=testVoucherForm();
    return;
