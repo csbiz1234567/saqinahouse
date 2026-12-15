@@ -1,5 +1,5 @@
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
-const host='http://127.0.0.1:4655';
+const host='http://127.0.0.1:'+(process.env.SAQINA_PREVIEW_PORT || 4655);
 (async()=>{
  const b=await chromium.launch({channel:'chrome'});
  try{

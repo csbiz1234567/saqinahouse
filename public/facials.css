@@ -53,3 +53,63 @@
 .facial-requests div{border-top:1px solid #dbbfb5;padding:8px 0}
 .facial-requests button[data-act]{background:transparent;border:0;text-decoration:underline;color:#692338;font:600 14px Arial;cursor:pointer;padding:8px}
 @media(max-width:500px){.facials .facial-nav{gap:10px}.facials .facial-nav a{font-size:12px}}
+
+/* Keep the conversation available across the storefront, clear of overlays. */
+.owner-chat{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));z-index:8;display:grid;place-items:center;width:56px;height:56px;border-radius:50%;background:#09865a;color:#fff;border:2px solid white;box-shadow:0 4px 16px #25131b33}
+.owner-chat svg{width:72%;height:72%}
+.owner-chat:hover,.owner-chat:focus-visible{background:#056442;color:white}
+body.owner-view .owner-chat,body:has(#mini-bag:not([hidden]),dialog[open],#checkout,#ow,#status:not(:empty),.browse-menu[open]) .owner-chat{display:none}
+.facials :focus-visible,.owner-chat:focus-visible{outline:3px solid #086c8d;outline-offset:3px}
+.facials .facial-guide{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));background:#fcf4ed;border-bottom:1px solid #ead9cf}
+.facials .facial-guide>section{padding:clamp(22px,3vw,48px);scroll-margin-top:8px}
+.facials .facial-guide h2{margin:6px 0 20px}
+.facials #comparisons{background:#f7e7e0}
+.facials .skin-options,.facials .guide-links,.facials .photo-summary{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.facials .skin-options button{background:transparent;color:#5c2031;border:1px solid #c89e98;border-radius:30px;min-height:44px;padding:8px 15px;font:14px Arial}
+.facials .skin-options button[aria-pressed=true],.facials .skin-options button:hover{background:#692338;color:white;border-color:#692338}
+.facials .guide-intro,.facials .guide-item{display:flex;align-items:center;gap:18px;padding:15px 0}
+.facials .guide-intro p{margin:0;font-size:15px}
+.facials .pair-photo{width:268px;height:156px;flex:none;background-image:url(/youxi-pairings.jpg);zoom:.55;mix-blend-mode:multiply}
+.facials .guide-item{justify-content:space-between;border-top:1px solid #dfc6ba;gap:10px}
+.facials .guide-item small{font-size:10px;letter-spacing:1.5px}
+.facials .guide-item strong,.facials .guide-item a{font-size:16px;line-height:1.4}
+.facials .guide-item span{display:block;font-size:14px;color:#674951;margin-top:4px}
+.facials .guide-item button{margin:0;white-space:nowrap;min-height:44px}
+.facials .guide-links{justify-content:space-between;border-top:1px solid #dfc6ba;padding-top:10px}
+.facials .guide-links a{padding:10px 0;color:#792e43}
+.facials #comparisons button{padding:0;display:block;color:#5c2031;background:none}
+.facials .photo-labels{display:grid;grid-template-columns:1fr 1fr;text-align:center;font:600 14px Arial;color:#692338;padding-bottom:8px}
+.facials .compare-frame{position:relative;overflow:hidden;width:100%;display:block;border-radius:10px}
+.facials .compare-frame img{position:absolute;height:auto;max-width:none;max-height:none}
+.facials button.photo-open{width:100%;cursor:zoom-in}
+.facials .photo-summary{justify-content:space-between;margin:4px 0;font-size:14px}
+.facials .photo-summary button.photo-open{width:auto;font-size:14px;min-height:44px;text-decoration:underline;text-underline-offset:4px}
+.facials .photo-options{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.facials #comparisons [data-slide]{border:2px solid transparent;border-radius:8px;padding:3px;min-height:44px}
+.facials #comparisons [aria-pressed=true]{border-color:#792e43}
+.facials .photo-options .compare-frame{border-radius:4px;aspect-ratio:1.7!important}
+.facials #comparisons p{font-size:14px;color:#674951;margin:14px 0 0}
+.facials #comparisons dialog{padding:0;border:none;width:min(95vw,86dvh,1254px);background:#fffaf5;max-height:96dvh}
+.facials #comparisons dialog::backdrop{background:#2d111acc}
+.facials #comparisons .photo-tools{display:flex;justify-content:space-between;align-items:center}
+.facials #comparisons .photo-scroll{overflow:auto;max-height:calc(96dvh - 56px)}
+.facials #comparisons dialog img{display:block;width:100%;height:auto;max-width:none;max-height:none}
+.facials #comparisons .zoomed img{width:200%}
+.facials #comparisons dialog button{padding:12px 18px;min-height:48px}
+body:has(#comparisons dialog[open]){overflow:hidden}
+@media(max-width:950px){
+ .facials .facial-guide{grid-template-columns:1fr}
+ .facials .facial-guide>section{padding:28px clamp(16px,5vw,44px)}
+}
+@media(max-width:550px){
+ .owner-chat{width:48px;height:48px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom))}
+ .facials .skin-options button{font-size:13px;padding:8px 11px}
+ .facials .guide-intro{gap:12px}
+ .facials .pair-photo{zoom:.4}
+ .facials .guide-item a,.facials .guide-item strong,.facials .guide-intro p{font-size:14px}
+ .facials .guide-item button{font-size:13px;padding-inline:10px}
+ .facials .photo-options{gap:3px}
+ .facials .photo-summary{font-size:13px;gap:4px}
+ .facials .facial-nav{padding-right:48px}
+}
+.facials #finder #matching-guide:not([hidden]){display:inline-block;margin:0 0 20px}

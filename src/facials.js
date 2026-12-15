@@ -1,3 +1,4 @@
+import {facialGuide,selectConcern} from './facial-guide.js';
 const sessions = new Map([
  ['raspberry','Purlés 128 Raspberry · S$98'],
  ['boosters','Full facial with two boosters · S$150'],
@@ -37,28 +38,35 @@ export function updateFinder(scroll=false){
  const choices=[...root.querySelectorAll('#finder nav a')];
  const selected=choices.find(a=>a.hash===location.hash)||choices[0];
  for(const link of choices)link.setAttribute('aria-current',String(link===selected));
+ const filter=selected.hash.split('/')[1];
+ const guideLink=root.querySelector('#matching-guide');
+ guideLink.hidden=selected===choices[0]||filter==='offer';
+ guideLink.href='#facials/skin-guide/'+filter;
  const cards=[...root.querySelectorAll('[data-focus]')];
  for(const card of cards)card.hidden=selected!==choices[0]&&!card.dataset.focus.split(' ').includes(selected.hash.split('/')[1]);
  root.querySelector('#result').textContent=selected===choices[0]?'':selected.textContent+' · '+cards.find(c=>!c.hidden).querySelector('h3').textContent;
  for(const b of root.querySelectorAll('[data-act="facial-add"]'))b.textContent=requestLabel(b.dataset.id);
  if(scroll){
   const section=location.hash.split('/')[1];
+  const focus=section==='skin-guide'?location.hash.split('/')[2]:section;
+  selectConcern(root,focus==='radiance'?'tone':focus);
   if(!section)window.scrollTo(0,0);
-  else root.querySelector(section==='packages'?'#packages':'#finder').scrollIntoView();
+  else root.querySelector(['packages','skin-guide','comparisons'].includes(section)?'#'+section:'#finder').scrollIntoView();
  }
 }
-export function facialView(pair){
+export function facialView(pair,product){
  return `<section class="facials" data-key="facials">
  <nav class="facial-nav" aria-label="Treatment navigation"><a href="#shop">← Home</a><a href="#beauty">Shop skincare</a><a href="#facials/packages">Full facial</a><a href="#bag">View bag →</a></nav>
 <section class="hero">
 <div><small>Singapore &nbsp; / &nbsp; Beauty studio</small><h1>Facial <i>treatments</i></h1>
 <p>Choose a single session from S$98 or explore a full facial with two boosters.</p>
-<a class="button" href="#facials/finder">Find my facial ↓</a> <a target="_blank" rel="noopener noreferrer" href="https://wa.me/6582187571?text=Hi%20Saqina%2C%20could%20I%20check%20facial%20appointment%20times%3F">Ask about times ↗</a></div>
+<a class="button" href="#facials/finder">Find my facial ↓</a> <a href="#facials/skin-guide">Product guide ↓</a> &nbsp; <a href="#facials/comparisons">Before &amp; after ↓</a></div>
 <img src="/facial-ritual.jpg" alt="A facial mask being applied with a soft brush"></section>
-<section id="finder"><small>The facial finder</small><h2>What would you like to focus on?</h2>
+${facialGuide(product)}
+<section id="finder"><small>The facial finder</small><h2>Choose your facial</h2>
 <nav aria-label="Filter by skin concern">
 <a href="#facials/finder" aria-current="true">All facials</a><a href="#facials/sensitive">Sensitive skin</a><a href="#facials/dry">Dryness</a><a href="#facials/radiance">Dullness</a><a href="#facials/tone">Uneven tone</a><a href="#facials/lines">Fine lines</a><a href="#facials/offer">Skincare offer</a></nav>
-<p id="result" role="status"></p></section>
+<p id="result" role="status"></p><a hidden id="matching-guide">See matching skincare ↑</a></section>
 <div class="grid">
 <article id="raspberry" data-focus="sensitive">
 <div class="visual"></div><div class="copy"><small>Normal &amp; sensitive skin</small>

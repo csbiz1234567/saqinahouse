@@ -2,7 +2,7 @@
 import http from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {menuCatalog} from '../src/menu-catalog.js';
-const port=4655;
+const port=Number(process.env.SAQINA_PREVIEW_PORT || 4655);
 const mime={html:'text/html',js:'text/javascript',css:'text/css',jpg:'image/jpeg',png:'image/png',webp:'image/webp',ttf:'font/ttf',mp4:'video/mp4',json:'application/json'};
 const catalog={products:menuCatalog.map(p=>({...p,visible:true,price:p.catalogPrice,available:20})),settings:{rate:500,discount:0,returns:'Local preview only'}};
 http.createServer(async(req,res)=>{

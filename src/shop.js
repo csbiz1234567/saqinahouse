@@ -1,3 +1,4 @@
+import {guideClick} from './facial-guide.js';
 import {isFacial,facialView,updateFinder,requests,requestSummary,setRequest} from './facials.js';
 import {facialPrompt,offerMeter} from './facial-offer.js';
 import {productOffer,merchandiseTotal,unitPrice} from './member-pricing.js';
@@ -83,6 +84,11 @@ function facialStore(){
      <a href="${productUrl(p)}">${esc(p.name)}</a> · ${productPrice(p)}
      ${savedOnly(p)?'<p>'+esc(availability(p))+' · Save for later only.</p>':''}
      ${addButton(p)}</div>`;
+ },id=>{
+   const p=state.products.find(item=>item.id===id);
+   if(!p)return null;
+   return {details:`<a href="${productUrl(p)}">${esc(p.name)}</a>
+     <span>${productPrice(p)}${savedOnly(p)?' · '+esc(availability(p)):''}</span>`,action:addButton(p)};
  });
 }
 function productDetail(id){
@@ -569,6 +575,14 @@ window.addEventListener('peekaa-member-returned',()=>{
  paintAccount();
  render({memberVerified:true});
  message('Signed in with Peekaa');
+});
+document.addEventListener('click',event=>{
+ const link=event.target.closest('.facials a[href^="#facials/"]');
+ if(link && link.hash===location.hash && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey){
+   event.preventDefault();
+   updateFinder(true);
+ }
+ guideClick(event);
 });
 document.addEventListener('click',async e=>{
  if(live && !customerSignedIn() && e.target.closest('a[href="#account"]')){e.preventDefault();openPeekaa();return}
