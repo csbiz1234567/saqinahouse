@@ -17,3 +17,11 @@ test('saved, out of stock, unrelated and non-face products do not increase spend
  assert.equal(facialPrompt({...p,id:'test'}),'');
  assert.match(facialPrompt(p),/facials\/offer/);
 });
+test('free facial offer states the threshold, value and next step',()=>{
+ const prompt=facialPrompt(p);
+ assert.match(prompt,/Spend S\$500 on skincare in one bill and get a FREE Dermafloral 3-in-1 facial/);
+ assert.match(prompt,/Worth S\$498/);
+ const money=c=>'S$'+c/100;
+ assert.match(offerMeter([p],bag(4),{percent:20,vip:true},money),/Spend S\$100 more/);
+ assert.match(offerMeter([p],bag(4),{percent:0},money),/Book your free facial after purchase/);
+});

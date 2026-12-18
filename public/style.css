@@ -176,3 +176,7 @@ body{background:var(--rose-paper);color:#322420}
 .facial-note a{color:#762840;text-decoration:underline;text-underline-offset:2px;font-weight:600}
 .facial-note progress{width:100%;height:10px;display:block;margin:9px 0;accent-color:#7f3046}
 #mini-bag .facial-note{margin:0;font-size:13px}
+.facial-promo{display:grid;gap:6px;border-left:3px solid #9b5264}
+.facial-promo strong{font-size:17px;line-height:1.35;color:#652039}
+.facial-promo a{padding:5px 0}
+.facial-promo a:last-child{font-weight:400;border-top:1px solid #e7d4ce;padding-top:10px}

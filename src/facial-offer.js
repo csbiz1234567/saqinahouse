@@ -2,6 +2,8 @@ import {categoryOf} from './product-categories.js';
 import {menuCatalog} from './menu-catalog.js';
 import {merchandiseTotal} from './member-pricing.js';
 
+export const facialDeal = 'Spend S$500 on skincare in one bill and get a FREE Dermafloral 3-in-1 facial';
+export const facialTerms = 'Spend S$500 or more on eligible skincare in one bill after discounts.';
 const known = new Set(menuCatalog.map(p => p.id));
 const face = new Set(['oils','cleansers','toners','serums','moisturisers','masks']);
 export function skincare(p) {
@@ -20,16 +22,19 @@ export function facialPrompt(p) {
   if (!skincare(p)) return '';
   const concern = /sooth|gentle/i.test(p.name) ? 'sensitive' :
     /hydrat|hyaluronic/i.test(p.name) ? 'dry' : /bright/i.test(p.name) ? 'radiance' : 'finder';
-  return '<aside class="facial-note"><a href="#facials/'+concern+'">Find a facial for your skin →</a><br>Spending S$500 on skincare in one bill? <a href="#facials/offer">Check the Dermafloral offer</a> before purchase.</aside>';
+  return `<aside class="facial-note facial-promo"><strong>${facialDeal}.</strong>
+    <span>Worth S$498. Eligible skincare only, after discounts.</span>
+    <a href="#facials/offer">How to claim your free facial →</a>
+    <a href="#facials/${concern}">Find a facial for your skin →</a></aside>`;
 }
 export function offerMeter(lines,bag,offer,money) {
   const stats = estimate(lines,bag,offer);
   if (!stats) return '';
   const {amount,remaining} = stats;
   return `<aside class="facial-note" data-key="facial-estimate">
-    <strong>Dermafloral · S$500 on one bill</strong>
+    <strong>FREE Dermafloral 3-in-1 facial with S$500 in skincare</strong>
     <progress aria-label="Estimated skincare spend" value="${Math.min(amount,50000)}" max="50000"></progress>
-    ${money(amount)} estimated skincare spend. ${remaining ? money(remaining)+' to S$500.' : 'Check the offer before paying.'}
-    <br><a href="#facials/offer">Confirm qualifying products and facial price →</a>
+    Estimated skincare total after discounts is ${money(amount)}. ${remaining ? 'Spend '+money(remaining)+' more on eligible skincare in this order.' : 'Your bag meets the S$500 minimum. Book your free facial after purchase.'}
+    <br><a href="#facials/offer">How to claim your free facial →</a>
   </aside>`;
 }
