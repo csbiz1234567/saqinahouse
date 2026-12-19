@@ -1,3 +1,4 @@
+import {scrollToSection} from './section-scroll.js';
 // The YOUXI chart describes studio pairings. Only link matching catalogue
 // entries. The professional 500ml serums are different from base serums.
 const collagen = ['rCollagen Firming Kit','youxi-7-42'];
@@ -80,6 +81,7 @@ export function guideClick(event){
  const dialog=root.querySelector('dialog');
  if(btn.dataset.concern){
   selectConcern(root,btn.dataset.concern);
+  scrollToSection(root.querySelector('[data-routine]:not([hidden])'));
  }else if(btn.dataset.slide){
   slide=Number(btn.dataset.slide);
   const [file,label]=examples[slide];

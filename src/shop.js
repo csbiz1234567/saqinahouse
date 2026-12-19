@@ -1,3 +1,4 @@
+import {scrollToSection} from './section-scroll.js';
 import {guideClick} from './facial-guide.js';
 import {isFacial,facialView,updateFinder,requests,requestSummary,setRequest} from './facials.js';
 import {facialPrompt,offerMeter} from './facial-offer.js';
@@ -114,6 +115,18 @@ function productList(route){
  const list=state.products.filter(p=>p.id!==testItem.id).filter(p=>saved?savedIds().includes(p.id):(p.catalogOnly||live)&&[p.name,p.brand,p.category,productCategories.find(c=>c[0]===categoryOf(p))?.[1]].join(' ').toLowerCase().includes(query.toLowerCase()));
  return '<h1>'+(saved?'Wish List':'Search results')+'</h1>'+(saved?'':'<p>Results for “'+esc(query)+'”</p>')+(list.length?products(list):'<p>'+(saved?'Your wish list is empty.':'No matching products.')+'</p>'+btn('Browse beauty products','beauty'));
 }
+// Keep the same hero above filtered results so category links have a stable destination.
+const collectionRoute=hash=>hash==='#beauty'||hash==='#collection'||hash.startsWith('#category/');
+let pendingNavigation=null;
+function revealDestination(){
+ const hash=location.hash;
+ if(pendingNavigation!==hash)return;
+ pendingNavigation=null;
+ if(isFacial(hash))updateFinder(true);
+ else if(collectionRoute(hash))scrollToSection(main.querySelector('#collection'));
+ else if(hash==='#shop')scrollToSection(document.body);
+ else scrollToSection(main);
+}
 function shop(){
  const promo=location.hash==='#promotions',discount=currentOffer().percent;
  const key=location.hash.startsWith('#category/')?decodeURIComponent(location.hash.slice(10)):'all';
@@ -125,7 +138,7 @@ function shop(){
  <h2>${discount?esc(currentOffer().vip?'Saqina VIP pricing':state.settings.promo||'Beauty offers'):'Beauty rewards'}</h2>
  <p>${discount?discount+'% off the collection':'Earn rewards on eligible beauty orders.'}</p><a href="#beauty">Shop beauty</a></div>
  <img src="/youxi-4-19.png" alt="YOUXI serum"></section>`;
- return (promo?banner:key==='all'&&state.products.some(p=>p.id==='sqn-cell-repair')?opening():'')+`<section class="collection" id="collection"><div class="intro"><h1>${heading}</h1><p>${list.length} products</p><p>${promo?(discount?'Explore the current offer.':'There are no active price promotions.'):'Explore the pre-order collection.'}</p></div>
+ return (promo?banner:state.products.some(p=>p.id==='sqn-cell-repair')?opening():'')+`<section class="collection" id="collection"><div class="intro"><h1>${heading}</h1><p>${list.length} products</p><p>${promo?(discount?'Explore the current offer.':'There are no active price promotions.'):'Explore the pre-order collection.'}</p></div>
  ${key==='all'&&!promo?'<a class="facial-banner" href="#facials"><img src="/facial-ritual.jpg" alt=""><span>Facial treatments from S$98<small>Find my facial →</small></span></a>':''}
  ${filters}${promo&&!discount?'<a class="browse" href="#beauty">Browse beauty products</a>':(state.products.length?(list.length?products(list):'<p>No products in this category yet.</p>'):'<p>The first collection is on its way.</p>')}</section>`+(promo?'':banner)+policies();
 }
@@ -523,7 +536,7 @@ async function render({memberVerified=false}={}){const sequence=++renderSequence
  const route=location.hash.slice(1);
  document.body.classList.toggle('sh-member',live&&(['orders','account','peekaa-checkout'].includes(route)||route.startsWith('test-order/')));
  if(route==='sandbox-owner')return sandboxDashboard();
- main.onclick=main.oninput=main.onchange=null;document.body.classList.toggle('owner-view',route==='owner'&&admin);const markup=isFacial(location.hash)?facialStore():route==='bag'?cart():route==='owner'?(admin&&live?null:ownerPage()):cfg.voucherTest&&route.startsWith('test-order/')?null:route==='orders'?customerOrders():route==='store-access'?account():(route==='account'||route==='peekaa-checkout')?memberAccount():route==='wishlist'||route.startsWith('search/')?productList(route):route.startsWith('product/')?productDetail(decodeURIComponent(route.slice(8))):shop();if(markup!==null)patchHTML(main,markup);if(isFacial(location.hash))updateFinder(true);if(cfg.voucherTest&&route.startsWith('test-order/')){
+ main.onclick=main.oninput=main.onchange=null;document.body.classList.toggle('owner-view',route==='owner'&&admin);const markup=isFacial(location.hash)?facialStore():route==='bag'?cart():route==='owner'?(admin&&live?null:ownerPage()):cfg.voucherTest&&route.startsWith('test-order/')?null:route==='orders'?customerOrders():route==='store-access'?account():(route==='account'||route==='peekaa-checkout')?memberAccount():route==='wishlist'||route.startsWith('search/')?productList(route):route.startsWith('product/')?productDetail(decodeURIComponent(route.slice(8))):shop();if(markup!==null)patchHTML(main,markup);if(isFacial(location.hash)&&pendingNavigation!==location.hash)updateFinder(true,false);if(cfg.voucherTest&&route.startsWith('test-order/')){
    const id=route.slice(11);
    const o=customerSignedIn()?sandboxOrders.find(o=>o.id===id):null;
    patchHTML(main,customerSignedIn()?'<section class="sh-client"><a class="sh-back" href="#orders">← My orders</a><div class="sh-top"><h1>Test receipt</h1>'+button('Refresh tracking','refresh-tracking')+'</div><p>Simulation only. No real payment or delivery.</p>'+(o?sandboxReceipt(o):'<p>This order is not available in this Peekaa account.</p>')+'</section>':signInView(true));
@@ -535,18 +548,32 @@ async function render({memberVerified=false}={}){const sequence=++renderSequence
  if(sequence===renderSequence&&location.hash==='#owner')workspace(main,{...info,orders,ownerTestOrders,api,render,esc,money,salesSummary,settings:()=>{ownerTab='Settings';return ownerPage().split('</nav>').pop()}})
  }
  if(sandbox&&$('#checkout')&&!$('#destination')?.children.length)$('#checkout').elements.namedItem('method').value=draft.fields.method;fulfil();
- if(sandbox&&route==='account'&&currentMember){const el=$('#wallet-balance');const w=await peekaa('wallet',{});el.textContent='Peekaa wallet · '+w.balance+' '+w.unit;}if(route==='collection')$('#collection')?.scrollIntoView();
+ if(sandbox&&route==='account'&&currentMember){const el=$('#wallet-balance');const w=await peekaa('wallet',{});el.textContent='Peekaa wallet · '+w.balance+' '+w.unit;}
+ revealDestination();
  if(trackingRoute(location.hash)&&!receiptTimer)scheduleTracking();
  }catch(e){if(trackingRoute(location.hash))scheduleTracking();if(sequence!==renderSequence)return;if(main.children.length)message(e.message);else main.textContent=e.message}}
 $('#category-menu').innerHTML='<a href="#facials">Facial treatments</a>'+[...productCategories,['professional','Professional care']].map(([key,label])=>'<a href="'+(key==='all'?'#beauty':'#category/'+key)+'">'+label+'</a>').join('');
 window.addEventListener('hashchange',event=>{
- if(isFacial(new URL(event.oldURL).hash)){
-  window.scrollTo(0,0);
-  if(isFacial(location.hash)&&main.querySelector('.facials')){
-   openBag(false);$('.browse-menu').open=false;updateFinder(true);return;
-  }
+ const hash=location.hash;
+ if(new URL(event.newURL).hash!==hash)return;
+ if(hash==='#saqina-sign-in'){location.reload();return}
+ if(pendingNavigation!==hash)pendingNavigation=null;
+ openBag(false);
+ $('.browse-menu').open=false;
+ if(isFacial(hash)&&main.querySelector('.facials')){
+  updateFinder(true,pendingNavigation===hash);
+  pendingNavigation=null;
+  return;
  }
- if(location.hash==='#saqina-sign-in'){location.reload();return}if(['#account','#orders'].includes(location.hash)||document.body.classList.contains('sh-member'))window.scrollTo(0,0);openBag(false);$('.browse-menu').open=false;render()});window.addEventListener('focus',()=>{if((trackingRoute(location.hash)||location.hash==='#owner')&&!document.activeElement?.closest('form'))render()});
+ // Filter the existing catalogue immediately while the live refresh runs.
+ if(pendingNavigation && collectionRoute(hash) && main.querySelector('oil-feature') && main.querySelector('#collection')){
+  patchHTML(main,shop());
+  revealDestination();
+ }
+ if(!pendingNavigation && (['#account','#orders'].includes(hash)||document.body.classList.contains('sh-member')))window.scrollTo(0,0);
+ render();
+});
+window.addEventListener('focus',()=>{if((trackingRoute(location.hash)||location.hash==='#owner')&&!document.activeElement?.closest('form'))render()});
 document.addEventListener('input',e=>{if(e.target.id==='inventory-search'){inventorySearch=e.target.value;inventoryPage=0;patchHTML($('#inventory-results'),inventoryTable());return}if(sandbox&&e.target.name==='destination')saveDraft({destination:e.target.value}).catch(err=>message(err.message))});
 document.addEventListener('change',e=>{
  if(e.target.id==='inventory-category'){inventoryCategory=e.target.value;inventoryPage=0;patchHTML($('#inventory-results'),inventoryTable());return}
@@ -577,10 +604,16 @@ window.addEventListener('peekaa-member-returned',()=>{
  message('Signed in with Peekaa');
 });
 document.addEventListener('click',event=>{
- const link=event.target.closest('.facials a[href^="#facials/"]');
- if(link && link.hash===location.hash && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey){
+ const link=event.target.closest('a[href^="#"]');
+ if(link && !event.defaultPrevented && event.button===0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey &&
+    (isFacial(link.hash)||collectionRoute(link.hash)||['#shop','#bag','#wishlist','#orders'].includes(link.hash)||link.hash.startsWith('#product/'))){
+  pendingNavigation=link.hash;
+  if(link.hash===location.hash){
    event.preventDefault();
-   updateFinder(true);
+   $('.browse-menu').open=false;
+   openBag(false);
+   revealDestination();
+  }
  }
  guideClick(event);
 });
@@ -672,7 +705,11 @@ if(sharedSignIn && live && location.origin==='https://saqinahouse.com'){
  await firstMember;
  if(location.hash==='#account'&&!customerSignedIn())openPeekaa(true);
 }
+const initialRoute=location.hash;
 await render();
+if(initialRoute===location.hash && (initialRoute.startsWith('#category/')||initialRoute==='#collection')){
+ scrollToSection(main.querySelector('#collection'),false);
+}
 if(returned!==null){
  if(customerSignedIn() && returned===peekaaMember.id)message('Signed in with Peekaa');
  else returnProblem();

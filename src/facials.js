@@ -1,3 +1,4 @@
+import {scrollToSection} from './section-scroll.js';
 import {facialDeal,facialTerms} from './facial-offer.js';
 import {facialGuide,selectConcern} from './facial-guide.js';
 const sessions = new Map([
@@ -33,7 +34,7 @@ export function requestSummary(){
  ${ids.map((id,i)=>`<div>${names[i]} <button type="button" data-act="facial-remove" data-id="${id}" aria-label="Remove ${names[i]}">Remove</button></div>`).join('')}
  <a target="_blank" rel="noopener noreferrer" href="https://wa.me/6582187571?text=${msg}">Request appointment via WhatsApp ↗</a></section>`;
 }
-export function updateFinder(scroll=false){
+export function updateFinder(scroll=false,animate=true){
  const root=document.querySelector('.facials');
  if(!root)return;
  const choices=[...root.querySelectorAll('#finder nav a')];
@@ -51,8 +52,10 @@ export function updateFinder(scroll=false){
   const section=location.hash.split('/')[1];
   const focus=section==='skin-guide'?location.hash.split('/')[2]:section;
   selectConcern(root,focus==='radiance'?'tone':focus);
-  if(!section)window.scrollTo(0,0);
-  else root.querySelector(['packages','skin-guide','comparisons'].includes(section)?'#'+section:'#finder').scrollIntoView();
+  const target=!section?root:
+    ['packages','skin-guide','comparisons','finder'].includes(section)?root.querySelector('#'+section):
+    root.querySelector('#result');
+  scrollToSection(target,animate);
  }
 }
 export function facialView(pair,product){
