@@ -1,3 +1,5 @@
+import {promotions} from './promotions.js';
+import {setupLanguage,searchTerms} from './language.js';
 import {scrollToSection} from './section-scroll.js';
 import {guideClick} from './facial-guide.js';
 import {isFacial,facialView,updateFinder,requests,requestSummary,setRequest} from './facials.js';
@@ -33,7 +35,9 @@ const listedPrice=p=>displayPrice(p)==null?'Price pending':money(displayPrice(p)
 // The public catalogue needs no session. Start it alongside configuration.
 // A shared sign-in link always starts a fresh challenge on the shop origin.
 const sharedSignIn=location.hash==='#saqina-sign-in';
+setupLanguage();
 if(sharedSignIn)history.replaceState(null,'','/#account');
+document.addEventListener('saqina-language',()=>{if(isFacial(location.hash))updateFinder(false)});
 const configRequest=fetch('/api/shop?action=config').then(r=>r.json());
 const returnRequest=finishReturn();
 const landing = ['', '#shop', '#beauty'].includes(location.hash);
@@ -112,7 +116,7 @@ function products(list=state.products){
 }
 function productList(route){
  const saved=route==='wishlist',query=saved?'':decodeURIComponent(route.slice(7));
- const list=state.products.filter(p=>p.id!==testItem.id).filter(p=>saved?savedIds().includes(p.id):(p.catalogOnly||live)&&[p.name,p.brand,p.category,productCategories.find(c=>c[0]===categoryOf(p))?.[1]].join(' ').toLowerCase().includes(query.toLowerCase()));
+ const list=state.products.filter(p=>p.id!==testItem.id).filter(p=>saved?savedIds().includes(p.id):(p.catalogOnly||live)&&searchTerms(p,productCategories.find(c=>c[0]===categoryOf(p))?.[1]).includes(query.toLowerCase()));
  return '<h1>'+(saved?'Wish List':'Search results')+'</h1>'+(saved?'':'<p>Results for “'+esc(query)+'”</p>')+(list.length?products(list):'<p>'+(saved?'Your wish list is empty.':'No matching products.')+'</p>'+btn('Browse beauty products','beauty'));
 }
 // Keep the same hero above filtered results so category links have a stable destination.
@@ -128,9 +132,9 @@ function revealDestination(){
  else scrollToSection(main);
 }
 function shop(){
- const promo=location.hash==='#promotions',discount=currentOffer().percent;
+ const discount=currentOffer().percent;
  const key=location.hash.startsWith('#category/')?decodeURIComponent(location.hash.slice(10)):'all';
- const heading=promo?'Promotions':key==='professional'?'Professional care':productCategories.find(c=>c[0]===key)?.[1]||'Products';
+ const heading=key==='professional'?'Professional care':productCategories.find(c=>c[0]===key)?.[1]||'Products';
  const catalogue=state.products.filter(p=>p.id!==testItem.id&&(p.catalogOnly||live));
  const list=catalogue.filter(p=>matchesCategory(p,key));
  const filters='<nav class="collection-filters" aria-label="Filter products">'+[...productCategories,['professional','Professional care']].map(([id,label])=>'<a href="'+(id==='all'?'#beauty':'#category/'+id)+'"'+(key===id?' aria-current="page"':'')+'>'+label+' <span>'+catalogue.filter(p=>matchesCategory(p,id)).length+'</span></a>').join('')+'</nav>';
@@ -138,9 +142,10 @@ function shop(){
  <h2>${discount?esc(currentOffer().vip?'Saqina VIP pricing':state.settings.promo||'Beauty offers'):'Beauty rewards'}</h2>
  <p>${discount?discount+'% off the collection':'Earn rewards on eligible beauty orders.'}</p><a href="#beauty">Shop beauty</a></div>
  <img src="/youxi-4-19.png" alt="YOUXI serum"></section>`;
- return (promo?banner:state.products.some(p=>p.id==='sqn-cell-repair')?opening():'')+`<section class="collection" id="collection"><div class="intro"><h1>${heading}</h1><p>${list.length} products</p><p>${promo?(discount?'Explore the current offer.':'There are no active price promotions.'):'Explore the pre-order collection.'}</p></div>
- ${key==='all'&&!promo?'<a class="facial-banner" href="#facials"><img src="/facial-ritual.jpg" alt=""><span>Facial treatments from S$98<small>Find my facial →</small></span></a>':''}
- ${filters}${promo&&!discount?'<a class="browse" href="#beauty">Browse beauty products</a>':(state.products.length?(list.length?products(list):'<p>No products in this category yet.</p>'):'<p>The first collection is on its way.</p>')}</section>`+(promo?'':banner)+policies();
+ if(location.hash==='#promotions')return promotions()+(discount?banner:'');
+ return (state.products.some(p=>p.id==='sqn-cell-repair')?opening():'')+`<section class="collection" id="collection"><div class="intro"><h1>${heading}</h1><p>${list.length} products</p><p>Explore the pre-order collection.</p></div>
+ ${key==='all'?'<a class="facial-banner" href="#facials"><img src="/facial-ritual.jpg" alt=""><span>Facial treatments from S$98<small>Find my facial →</small></span></a>':''}
+ ${filters}${(state.products.length?(list.length?products(list):'<p>No products in this category yet.</p>'):'<p>The first collection is on its way.</p>')}</section>`+banner+policies();
 }
 function quantityControls(p){
  const control=(label,action,description)=>'<button type="button" data-act="'+action+'" data-id="'+esc(p.id)+'" aria-label="'+description+' '+esc(p.name)+'">'+label+'</button>';
@@ -590,7 +595,7 @@ window.addEventListener('peekaa-rewards-ready',()=>{
  else if(route==='bag')refreshBag();
  else if(route.startsWith('product/'))patchHTML(main,productDetail(decodeURIComponent(route.slice(8))));
  else if(route==='wishlist'||route.startsWith('search/'))patchHTML(main,productList(route));
- else if(main.querySelector('.shelf'))patchHTML(main,shop());
+ else if(route==='promotions'||main.querySelector('.shelf'))patchHTML(main,shop());
 });
 window.addEventListener('peekaa-session-changed',()=>{
  paintAccount();
@@ -606,7 +611,7 @@ window.addEventListener('peekaa-member-returned',()=>{
 document.addEventListener('click',event=>{
  const link=event.target.closest('a[href^="#"]');
  if(link && !event.defaultPrevented && event.button===0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey &&
-    (isFacial(link.hash)||collectionRoute(link.hash)||['#shop','#bag','#wishlist','#orders'].includes(link.hash)||link.hash.startsWith('#product/'))){
+    (isFacial(link.hash)||collectionRoute(link.hash)||['#shop','#bag','#wishlist','#orders','#promotions'].includes(link.hash)||link.hash.startsWith('#product/'))){
   pendingNavigation=link.hash;
   if(link.hash===location.hash){
    event.preventDefault();

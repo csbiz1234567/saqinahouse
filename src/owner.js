@@ -1,3 +1,4 @@
+import {searchTerms} from './language.js';
 import {patchHTML} from './patch-html.js'
 const workspaceState=new WeakMap()
 import {tracker} from './tracker.js'
@@ -28,7 +29,7 @@ export function workspace(root,{peekaaSales,products,activity,orders,ownerTestOr
  const photo=p=>p.photo?`<img alt="" src="${E(p.photo)}">`:''
  const card=(label,value,note,key,icon)=>btn(`<span>${label}<i>${icon}</i></span><b>${value}</b><small>${note}</small>`,key,'metric')
  const $=s=>root.querySelector(s)
- const list=()=>rows.filter(p=>(!category||category===p.cat)&&[p.name,p.sku].join(' ').toLowerCase().includes(query.toLowerCase())&&(filter===tabs[0]||status(p)===filter||filter==='Review'&&low.includes(p)))
+ const list=()=>rows.filter(p=>(!category||category===p.cat)&&[searchTerms(p),p.sku].join(' ').toLowerCase().includes(query.toLowerCase())&&(filter===tabs[0]||status(p)===filter||filter==='Review'&&low.includes(p)))
   const cell=(p,key,label)=>btn(label,'cell:'+p.id+':'+key,'quick-cell')
  function quickEdit(p,key){
  const labels={name:'Product name',cat:'Category',price:'Selling price (SGD)',physical:'On hand',incoming:'Incoming',eta:'Delivery ETA',preorder:'Fulfilment type'}
@@ -104,7 +105,7 @@ function table(){
  else if(page==='Categories')patchHTML(c,cats.map(([k,l])=>btn(l+'　'+rows.filter(p=>p.cat===k).length,'cat:'+k)).join(' '),{preserve:['#results','#reports']})
  else if(page==='Settings')patchHTML(c,settings(),{preserve:['#results','#reports']})
  else if(page==='Activity log')patchHTML(c,'<div class="box pad">Latest 500 changes'+activity.map(a=>{const {before:b,after:p,id}=a.details;return `<p>${new Date(a.at).toLocaleString()} · <b>${E(a.action)}</b> · ${E(p?.name||id)} ${p?['physical','reserved','incoming','available','price','eta','visible','name','category_key'].filter(k=>b?.[k]!==p[k]).map(k=>E(k+' '+(b?.[k]??'—')+' → '+p[k])).join(' · '):''} · ${E(a.actor)}</p>`}).join('')+'</div>',{preserve:['#results','#reports']})
- else patchHTML(c,'<div class="box pad">'+Object.keys(groups).map(k=>btn(k+' '+groups[k].length,'queue:'+k,k===queue?'primary':'')).join(' ')+groups[queue].map(o=>`<article data-order-id="${E(o.id)}"><h3>#${o.id.slice(0,8)} · ${E(o.buyer_email||o.buyer)} · ${money(o.total)}</h3><p>Payment · ${o.payment}　 Fulfilment · ${o.sandbox&&o.fulfilment==='Delivered'?'Completed':E(o.fulfilment)}　 ${E(o.method)} · ${E(o.destination)}</p>${o.items.map(i=>E(i.name)+' × '+i.qty+' · '+money(i.price)+' · '+E(i.eta)+(i.due?' · Due '+new Date(i.due).toLocaleDateString('en-SG',{timeZone:'Asia/Singapore'}):'')).join('<br>')}<p>${o.history.map(h=>E(h.stage)).join(' → ')}</p>${o.payment==='Paid'&&remaining(o).length&&o.fulfilment!=='Delivered'?actions(o):''}${o.parcels.map(p=>`<p><b>${E(p.courier)} · ${E(p.tracking)} · ${E(p.status)}</b> · ${o.items.filter(i=>p.units[i.id]).map(i=>E(i.name)+' × '+p.units[i.id]).join(', ')}</p>${p.timeline.map(e=>'<small>'+E([e.next,e.at,e.actor,e.evidence].join(' · '))+'</small>').join('')}${actions(o,p)}`).join('')}</article>`).join('')+'</div>',{preserve:['#results','#reports']})
+ else patchHTML(c,'<div class="box pad">'+Object.keys(groups).map(k=>btn(k+' '+groups[k].length,'queue:'+k,k===queue?'primary':'')).join(' ')+groups[queue].map(o=>`<article data-order-id="${E(o.id)}"><h3>#${o.id.slice(0,8)} · ${E(o.buyer_email||o.buyer)} · ${money(o.total)}</h3><p>Payment · ${o.payment}　<span>Fulfilment</span> · ${o.sandbox&&o.fulfilment==='Delivered'?'Completed':E(o.fulfilment)}　<span>${E(o.method)}</span> · ${E(o.destination)}</p>${o.items.map(i=>E(i.name)+' × '+i.qty+' · '+money(i.price)+' · '+E(i.eta)+(i.due?' · Due '+new Date(i.due).toLocaleDateString('en-SG',{timeZone:'Asia/Singapore'}):'')).join('<br>')}<p>${o.history.map(h=>E(h.stage)).join(' → ')}</p>${o.payment==='Paid'&&remaining(o).length&&o.fulfilment!=='Delivered'?actions(o):''}${o.parcels.map(p=>`<p><b>${E(p.courier)} · ${E(p.tracking)} · ${E(p.status)}</b> · ${o.items.filter(i=>p.units[i.id]).map(i=>E(i.name)+' × '+p.units[i.id]).join(', ')}</p>${p.timeline.map(e=>'<small>'+E([e.next,e.at,e.actor,e.evidence].join(' · '))+'</small>').join('')}${actions(o,p)}`).join('')}</article>`).join('')+'</div>',{preserve:['#results','#reports']})
  }
  function actions(o,p){return (steps[p?.status||o.fulfilment]||[]).filter(x=>x!=='Cancelled'||!o.parcels.length).map(x=>btn(x==='Delivered'?'Mark as Delivered':x,'order:'+o.id+':'+x+':'+(p?.id||''))).join(' ')}
  function modal(title,body,save,submit,side=false){

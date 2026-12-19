@@ -92,7 +92,8 @@ global.fetch=async(url,opts)=>{
   if(scenario==='identity'&&attempts>0&&u.pathname==='/api/member'&&identity&&++identityReads===1)return route.fulfill({status:503,json:{}});
   if(scenario==='shared'&&attempts>0&&u.pathname==='/api/member'&&req.method()==='GET'&&!identity)await walletGate;
   if(u.pathname==='/api/member')return respond(await call(shop,req.postDataJSON(),{host:u.host,origin:host,'x-saqina-identity':identity,cookie:process.env.WEBKIT?await shopCookie():(await req.allHeaders()).cookie},req.method()));
-  const response=await route.fetch({url:'http://127.0.0.1:4612'+u.pathname+u.search});
+  if(u.searchParams.get('action')==='customer-orders')return route.fulfill({json:{orders:[]}});
+  const response=await route.fetch({url:(process.env.SAQINA_TEST_ORIGIN||'http://127.0.0.1:4612')+u.pathname+u.search});
   if(u.searchParams.get('action')==='catalog'){
    const data=await response.json();
    for(const p of data.products)p.price=p.catalog_key==='sqn-cell-repair'?19800:5500;

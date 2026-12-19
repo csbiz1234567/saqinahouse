@@ -4,6 +4,7 @@ from email.policy import SMTP
 from urllib.parse import quote
 from html import escape
 import shutil
+from zipfile import ZipFile, ZIP_DEFLATED
 
 folder = Path(__file__).resolve().parent
 public = folder.parents[1] / 'public'
@@ -27,20 +28,21 @@ offers = [
 'For skin that feels rough or looks dull, this facial focuses on a softer feel and a more luminous finish.',
 '','could I check availability for the S$480 Purlés Perfect Skin facial?'),
 ('Skincare purchase offer','Dermafloral 3-in-1',498,
-'This facial features BioVita Exosome Skin Solution. Planning to restock your skincare? Check the offer with us before you pay.',
-'The offer requires S$500 in skincare on one bill. Ask which products qualify and how much you’ll pay for the facial.',
-'what is the final price for the S$498 Dermafloral 3-in-1 facial if I spend S$500 on skincare in one bill? Which products qualify?')]
+'Spend S$500 on eligible skincare in one bill after discounts and get a FREE Dermafloral 3-in-1 facial with BioVita Exosome Skin Solution.',
+'One session worth S$498. After purchase, contact us on WhatsApp to book your free facial.',
+'I’d like to claim my free Dermafloral 3-in-1 facial after my qualifying purchase.')]
 wine='#692338'
 def menu():
     rows=''
     for i,(focus,name,price,desc,note,msg) in enumerate(offers,1):
-        label='first trial' if i==2 else 'per session'
-        link=['Compare both options','Check trial eligibility','Check availability','Check the offer'][i-1]
+        amount='FREE' if i==4 else f'S${price}'
+        label='worth S$498' if i==4 else 'first trial' if i==2 else 'per session'
+        link=['Compare both options','Check trial eligibility','Check availability','Claim your free facial'][i-1]
         rows+=f'''<tr><td class="pad" style="padding:26px 40px 19px;border-top:1px solid #e9d6ce">
 <div style="font:bold 11px/17px Arial;letter-spacing:1.7px;color:#924256">{i:02} &nbsp; / &nbsp; {escape(focus.upper())}</div>
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr>
 <td valign="top" style="padding:8px 10px 0 0"><h2 style="font:normal 27px/1.1 Georgia,serif;margin:0;color:#381922">{name}</h2></td>
-<td align="right" valign="top" width="93" style="padding-top:6px;white-space:nowrap;font:26px Georgia,serif;color:{wine}">S${price}<br><span style="display:block;font:12px/18px Arial;color:#75525a">{label}</span></td></tr></table>
+<td align="right" valign="top" width="93" style="padding-top:6px;white-space:nowrap;font:26px Georgia,serif;color:{wine}">{amount}<br><span style="display:block;font:12px/18px Arial;color:#75525a">{label}</span></td></tr></table>
 <p style="font:16px/24px Arial,sans-serif;margin:12px 0 10px;color:#503e40">{desc}</p>'''
         if note:
             rows+=f'<div style="background:#fbefeb;padding:12px 15px;font:bold 15px/22px Arial;color:{wine}">{note}</div>'
@@ -73,7 +75,7 @@ def render(src,web=False):
 <!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>'''
 
 (folder/'email.html').write_text(render(photo))
-plain=subject+'\n\n'+'\n\n'.join(f'{name} — S${price} '+('first trial' if price==398 else 'per session')+f'\n{focus}. {desc} {note}\n{chat(msg)}' for focus,name,price,desc,note,msg in offers)+f'\n\nWhatsApp +65 8218 7571\n{ask}\nShop skincare {shop}\nSaqina House · Singapore\nTo unsubscribe, reply with “Unsubscribe”.'
+plain=subject+'\n\n'+'\n\n'.join(f'{name} — '+('FREE, worth S$498' if price==498 else f'S${price} '+('first trial' if price==398 else 'per session'))+f'\n{focus}. {desc} {note}\n{chat(msg)}' for focus,name,price,desc,note,msg in offers)+f'\n\nWhatsApp +65 8218 7571\n{ask}\nShop skincare {shop}\nSaqina House · Singapore\nTo unsubscribe, reply with “Unsubscribe”.'
 email=EmailMessage(policy=SMTP)
 email['Subject']=subject
 email['X-Unsent']='1'
@@ -81,3 +83,7 @@ email.set_content(plain)
 email.add_alternative(render('cid:facial@saqinahouse.com'),subtype='html')
 email.get_payload()[1].add_related((folder/photo).read_bytes(),maintype='image',subtype='jpeg',cid='<facial@saqinahouse.com>',disposition='inline')
 (folder/'Saqina-Facials.eml').write_bytes(email.as_bytes())
+
+with ZipFile(folder/'Saqina-Facials-HTML.zip','w',compression=ZIP_DEFLATED) as archive:
+    for file in ('email.html',photo):
+        archive.write(folder/file,file)
