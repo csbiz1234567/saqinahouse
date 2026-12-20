@@ -15,6 +15,8 @@ export function chinese(s){
  if(s.startsWith('Estimated delivery by '))return '预计最迟于'+chinese(s.slice(22))+'送达';
  if(s.startsWith('Estimated delivery '))return '预计送达 '+s.slice(19).split(' – ').map(chinese).join(' 至 ');
  if(s.startsWith('Hi Saqina House, I’d like to book '))return '你好，我想预约'+s.split('to book ')[1].split('. What times')[0].split(', ').map(chinese).join('、')+'。请问有哪些可选时间？';
+ const question='Hi Saqina House, I have a question about ';
+ if(s.startsWith(question))return '你好，我想咨询「'+chinese(s.slice(question.length))+'」的详情。';
  const pairing=s.match(/^Hi Saqina House, could you check if the (.+) with (.+) would suit me and confirm the price[?]$/);
  if(pairing)return '你好，请问'+chinese(pairing[1])+'搭配'+chinese(pairing[2])+'适合我吗？价格是多少？';
  if(s.startsWith('· '))return '· '+chinese(s.slice(2));

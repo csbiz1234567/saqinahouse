@@ -1,3 +1,4 @@
+import {customerHelp} from './customer-help.js';
 import {promotions} from './promotions.js';
 import {setupLanguage,searchTerms} from './language.js';
 import {scrollToSection} from './section-scroll.js';
@@ -99,7 +100,7 @@ function facialStore(){
 function productDetail(id){
  const p=state.products.find(item=>item.id===id);
  if(!p)return '<h1>Product unavailable</h1>'+btn('Browse beauty products','beauty');
- return `<a href="#beauty">Beauty Products</a><article class="product-detail"><div>${p.photo?'<product-hover><span><img src="'+esc(p.photo)+'" alt="'+esc(p.name)+'"></span></product-hover>':''}</div><div><strong>Saqina House</strong><h1>${esc(p.name)}</h1><p>${esc([p.size,p.variant,p.description].filter(Boolean).join(' · '))}</p><p class="price">${productPrice(p)}</p>${p.catalogOnly?'<p>'+esc([p.brand,p.size].filter(Boolean).join(' · '))+'</p><p>From the November 2026 collection. Product details and availability are being confirmed.</p>':''}<p>${esc(availability(p))}${savedOnly(p)?' · Save for later. Checkout is unavailable.':' · '+p.available+' available'}</p>${facialPrompt(p)}${addButton(p)}${policies()}</div></article>`;
+ return `<a href="#beauty">Beauty Products</a><article class="product-detail"><div>${p.photo?'<product-hover><span><img src="'+esc(p.photo)+'" alt="'+esc(p.name)+'"></span></product-hover>':''}</div><div><strong>Saqina House</strong><h1>${esc(p.name)}</h1><p>${esc([p.size,p.variant,p.description].filter(Boolean).join(' · '))}</p><p class="price">${productPrice(p)}</p>${p.catalogOnly?'<p>'+esc([p.brand,p.size].filter(Boolean).join(' · '))+'</p><p>From the November 2026 collection. Product details and availability are being confirmed.</p>':''}<p>${esc(availability(p))}${savedOnly(p)?' · Save for later. Checkout is unavailable.':' · '+p.available+' available'}</p>${facialPrompt(p)}${addButton(p)}${customerHelp(p.name)}</div></article>`;
 }
 const savedKey=live?'saqina-saved-live':'saqina-saved-preview';
 const savedIds=()=>JSON.parse(localStorage.getItem(savedKey)||'[]');
@@ -145,7 +146,7 @@ function shop(){
  if(location.hash==='#promotions')return promotions()+(discount?banner:'');
  return (state.products.some(p=>p.id==='sqn-cell-repair')?opening():'')+`<section class="collection" id="collection"><div class="intro"><h1>${heading}</h1><p>${list.length} products</p><p>Explore the pre-order collection.</p></div>
  ${key==='all'?'<a class="facial-banner" href="#facials"><img src="/facial-ritual.jpg" alt=""><span>Facial treatments from S$98<small>Find my facial →</small></span></a>':''}
- ${filters}${(state.products.length?(list.length?products(list):'<p>No products in this category yet.</p>'):'<p>The first collection is on its way.</p>')}</section>`+banner+policies();
+ ${filters}${(state.products.length?(list.length?products(list):'<p>No products in this category yet.</p>'):'<p>The first collection is on its way.</p>')}</section>`+banner+customerHelp();
 }
 function quantityControls(p){
  const control=(label,action,description)=>'<button type="button" data-act="'+action+'" data-id="'+esc(p.id)+'" aria-label="'+description+' '+esc(p.name)+'">'+label+'</button>';
@@ -165,7 +166,7 @@ function paintMiniBag(){
  <div><strong>${esc(p.brand||'Saqina House')}</strong><span>${esc(p.name)}</span>${pendingItem(p)?'<small style="display:block;color:#834c40">'+esc(availability(p))+'</small>':''}${!p.catalogOnly && displayPrice(p)!=null?'<small>'+bagPrice(p)+' each</small>':''}</div>
  <div class="line-end"><strong>${p.catalogOnly?listedPrice(p):money((currentOffer().vip?unitPrice(p.price,currentOffer()):p.price)*bag[p.id])}</strong>${quantityControls(p)}
  <button class="remove" data-act="remove" data-id="${esc(p.id)}" aria-label="Remove ${esc(p.name)}"><i aria-hidden="true"></i></button></div></article>`).join('')+'</div>'+
- offerMeter(lines,bag,currentOffer(),money)+'<div class="shipping">'+(lines.some(pendingItem)?'Saved in your bag. Unavailable items can’t be checked out.':state.settings.rate?'Delivery · '+money(state.settings.rate):'Free delivery')+'</div><div class="bag-summary"><strong>Subtotal'+(currentOffer().vip?' · VIP 20% off':state.settings.discount?' after discount':'')+'</strong><strong>'+(lines.some(p=>p.catalogOnly)?'Pending availability':money(total('Pickup')))+'</strong><a class="view-bag" href="#bag">View Bag</a></div>':count?'<a class="view-bag" href="#bag">View Bag</a>':'<p class="empty">Your bag is empty.</p>'));
+ offerMeter(lines,bag,currentOffer(),money)+(lines.some(pendingItem)?'<div class="shipping">Saved in your bag. Unavailable items can’t be checked out.</div>':'')+customerHelp()+'<div class="bag-summary"><strong>Subtotal'+(currentOffer().vip?' · VIP 20% off':state.settings.discount?' after discount':'')+'</strong><strong>'+(lines.some(p=>p.catalogOnly)?'Pending availability':money(total('Pickup')))+'</strong><a class="view-bag" href="#bag">View Bag</a></div>':count?'<a class="view-bag" href="#bag">View Bag</a>':'<p class="empty">Your bag is empty.</p>'));
 }
 function openBag(open){
  $('#mini-bag').hidden=!open;$('#bag-toggle').setAttribute('aria-expanded',String(open));
@@ -174,7 +175,6 @@ function openBag(open){
 $('#bag-toggle').onclick=()=>{if(state&&bag)openBag($('#mini-bag').hidden)};
 document.addEventListener('click',e=>{if(!e.target.closest('#member-dialog')&&(!e.target.closest('.utility')||e.target.closest('[data-close],.view-bag')))openBag(false)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#member-dialog').open&&!$('#mini-bag').hidden){openBag(false);$('#bag-toggle').focus()}});
-function policies(){const s=state.settings;return '<details><summary>Delivery, pickup &amp; returns</summary><p>Delivery · '+money(s.rate)+'</p><p>Pickup · '+esc(s.pickup||'Unavailable')+'</p><p>Returns · '+esc(s.returns||'Pending owner setup')+'</p></details>'}
 function total(method){return merchandiseTotal(items().map(p=>({price:p.price,qty:bag[p.id]})),currentOffer())+(method==='Delivery'?state.settings.rate:0)}
 const memberDialog=$('#member-dialog');
 const peekaaOrigin='http://127.0.0.1:4330';
@@ -301,8 +301,8 @@ function cart(){
 }
 function bagContents(){if(cfg.voucherTest&&bag[testItem.id])return sandboxBag();
  if(items().some(pendingItem))return '<p>Saved in your bag. Remove unavailable items or reduce quantities before checkout.</p>'+
-  items().map(p=>'<div class="card row" data-product-id="'+esc(p.id)+'"><span>'+esc(p.name)+' · '+bagPrice(p)+'<br><strong>'+esc(availability(p))+'</strong></span>'+quantityControls(p)+button('Remove','remove',p.id)+'</div>').join('')+btn('Continue shopping','beauty');
- return (items().length>1?'<p>Items may ship separately.</p>':'')+(!items().length?'<p>Your bag is empty.</p>'+btn('Browse pre-orders','shop'):items().map(p=>'<div class="card row" data-product-id="'+esc(p.id)+'"><span>'+esc(p.name)+' · '+esc(productDelivery(p).eta)+' · '+bagPrice(p)+'</span><span>'+button('−','minus',p.id)+' '+bag[p.id]+' '+button('+','add',p.id)+'</span></div>').join('')+policies()+'<form class="panel" id="checkout">'+checkoutChoice()+'<h2>Fulfilment</h2><label>Receive your order<select name="method"><option>Delivery</option>'+(state.settings.pickup?'<option>Pickup</option>':'')+'</select></label><div id="destination"></div><small id="draft-status" role="status"></small><ul id="checkout-estimates" aria-label="Delivery estimates" hidden></ul><p id="total"></p>'+(live&&!customerSignedIn()?button('Sign in with Peekaa to checkout','peekaa-shop-login'):'<button>'+(live?'Continue to payment':'Place sample pre-order')+'</button>')+'</form>')}
+  items().map(p=>'<div class="card row" data-product-id="'+esc(p.id)+'"><span>'+esc(p.name)+' · '+bagPrice(p)+'<br><strong>'+esc(availability(p))+'</strong></span>'+quantityControls(p)+button('Remove','remove',p.id)+'</div>').join('')+customerHelp()+btn('Continue shopping','beauty');
+ return (items().length>1?'<p>Items may ship separately.</p>':'')+(!items().length?'<p>Your bag is empty.</p>'+btn('Browse pre-orders','shop'):items().map(p=>'<div class="card row" data-product-id="'+esc(p.id)+'"><span>'+esc(p.name)+' · '+esc(productDelivery(p).eta)+' · '+bagPrice(p)+'</span><span>'+button('−','minus',p.id)+' '+bag[p.id]+' '+button('+','add',p.id)+'</span></div>').join('')+customerHelp()+'<form class="panel" id="checkout">'+checkoutChoice()+'<h2>Fulfilment</h2><label>Receive your order<select name="method"><option>Delivery</option>'+(state.settings.pickup?'<option>Pickup</option>':'')+'</select></label><div id="destination"></div><small id="draft-status" role="status"></small><ul id="checkout-estimates" aria-label="Delivery estimates" hidden></ul><p id="total"></p>'+(live&&!customerSignedIn()?button('Sign in with Peekaa to checkout','peekaa-shop-login'):'<button>'+(live?'Continue to payment':'Place sample pre-order')+'</button>')+'</form>')}
 function fulfil(){const f=$('#checkout');if(!f)return;const m=f.methodChoice?.value||f.elements.namedItem('method').value;patchHTML($('#destination'),m==='Pickup'?'<p>'+esc(state.settings.pickup)+'</p>':(live||sandbox)?input('Delivery address and postal code','destination',sandbox?draft.fields.destination:'','required maxlength="300" autocomplete="street-address"'):'<p>Sample delivery address is used in this preview.</p>');updateTotal(m)}
 function updateTotal(m){
  const estimates=$('#checkout-estimates');

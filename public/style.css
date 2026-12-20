@@ -202,3 +202,8 @@ body.owner-view .announcement :is(a,span){display:none}
 .offer-list article{padding:24px 0 12px;border-bottom:1px solid #dfc9c1}
 .offer-list article:first-child{grid-column:1/-1}
 @media(max-width:650px){.offers .gift,.offer-list{grid-template-columns:1fr}.offers .gift img{height:158px}}
+
+.customer-help{margin:16px 0;padding:14px 16px;border-left:3px solid #a76976;background:#f9eee8;color:#48232d;font-size:15px;line-height:1.5;text-align:left}
+.customer-help strong{display:block}
+.customer-help a,.facials #packages .customer-help a{display:block;padding:5px 0;color:#75283f;white-space:normal;text-underline-offset:3px}
+.customer-help a span:last-child{display:inline-block;white-space:nowrap}
