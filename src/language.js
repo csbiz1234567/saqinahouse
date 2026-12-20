@@ -60,18 +60,23 @@ export function setupLanguage(){
  const originals=new WeakMap();
  const links=new WeakMap();
  function localLink(node){
-  const original=links.get(node)??node.getAttribute('href');
-  if(!original)return;
-  if(!original.startsWith('https://'))return;
-  const url=new URL(original,location.href);
-  if(url.href==='https://www.peekaa.asia/#/b/saqina-house'){
-   links.set(node,original);
-   node.href=lang==='zh'?'https://www.peekaa.asia/app?lang=zh#/b/saqina-house':original;
-  }else if(url.origin==='https://wa.me'&&url.searchParams.has('text')){
-   links.set(node,original);
-   if(lang==='zh')url.searchParams.set('text',chinese(url.searchParams.get('text')));
-   node.href=lang==='zh'?url.href:original;
-  }
+  // Product navigation and bag updates reuse anchors with new destinations.
+  const current=node.getAttribute('href');
+  const previous=links.get(node);
+  const original=previous?.output===current?previous.source:current;
+  if(!original?.startsWith('https://'))return;
+  let output=original;
+  if(original==='https://www.peekaa.asia/#/b/saqina-house'){
+   if(lang==='zh')output='https://www.peekaa.asia/app?lang=zh#/b/saqina-house';
+  }else if(original.startsWith('https://wa.me/')){
+   const url=new URL(original);
+   if(lang==='zh'&&url.searchParams.has('text')){
+    url.searchParams.set('text',chinese(url.searchParams.get('text')));
+    output=url.href;
+   }
+  }else return;
+  links.set(node,{source:original,output});
+  if(current!==output)node.setAttribute('href',output);
  }
  const attrs=['aria-label','placeholder','title','alt'];
  function update(node,attr){
@@ -103,7 +108,8 @@ export function setupLanguage(){
  }
  const observer=new MutationObserver(records=>{
   for(const r of records){
-   if(r.type==='attributes')update(r.target,r.attributeName);
+   if(r.type==='attributes'&&r.attributeName==='href')localLink(r.target);
+   else if(r.type==='attributes')update(r.target,r.attributeName);
    else if(r.type==='characterData')visit(r.target);
    else for(const child of r.addedNodes)visit(child);
   }
@@ -119,7 +125,7 @@ export function setupLanguage(){
    visit(document.body);visit(document.querySelector('title'));
    document.body.dataset.translated=lang;
   }
-  if(lang==='zh')observer.observe(document.body,{childList:true,subtree:true,characterData:true,attributeFilter:attrs});
+  if(lang==='zh')observer.observe(document.body,{childList:true,subtree:true,characterData:true,attributeFilter:[...attrs,'href']});
  }
  toggle.addEventListener('click',()=>{
   const url=new URL(location.href);

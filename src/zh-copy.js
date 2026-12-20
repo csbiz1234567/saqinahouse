@@ -53,6 +53,7 @@ export const copy = {
   "Earn rewards on eligible beauty orders.": "购买指定护肤品即可获得奖励。",
   "Shop beauty": "选购护肤品",
   "YOUXI serum": "侑熙精华液",
+  "Hi Saqina, could you help me choose a facial?": "你好，请问可以帮我选择适合的面部护理吗？",
   "Delivery & pickup": "配送与自取",
   "Other questions?": "还有其他问题？",
   "WhatsApp for more details": "通过 WhatsApp 咨询详情",
