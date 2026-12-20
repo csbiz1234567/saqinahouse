@@ -52,6 +52,13 @@ global.fetch=async(url,opts)=>{
   const respond=r=>route.fulfill({status:r.statusCode,headers:Object.fromEntries(Object.entries(r.headers).map(([k,v])=>[k.toLowerCase(),v])),json:r.data||{}});
   // WebKit omits Cookie from intercepted headers. Read only the shop cookie from its browser jar.
   const shopCookie=async()=> (await context.cookies(host)).filter(c=>c.name==='__Host-saqina-member'&&c.secure&&c.httpOnly).map(c=>c.name+'='+c.value).join(';');
+  if(u.origin==='https://peekaa.asia'){
+   assert.equal(u.pathname,'/login/saqinahouse');
+   assert.match(u.searchParams.get('saqina_challenge'),/^[a-f0-9]{64}$/);
+   u.hostname='www.peekaa.asia';
+   // Playwright WebKit cannot fulfill an intercepted redirect with 308.
+   return route.fulfill({contentType:'text/html',body:'<script>location.replace('+JSON.stringify(u.href)+'+location.hash)</script>'});
+  }
   if(u.origin===peek){
    if(u.pathname==='/login/saqinahouse'&&!u.searchParams.has('saqina_handoff')){
      const res=middleware(new Request(req.url()));

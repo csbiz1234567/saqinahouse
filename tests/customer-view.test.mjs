@@ -46,5 +46,7 @@ test('member menu shows actual tier, formats points and distinguishes no tier fr
  assert.match(panel({joined:true,balance:0}),/>0<\/b>/);
  assert.match(panel({loading:true}),/Loading/);
  assert.match(panel({unavailable:true}),/Try again/);
- assert.match(panel({joined:false}),/Join Saqina House/);
+ const enquiry=panel({joined:false});
+ assert.match(enquiry,/Ask about joining Saqina House rewards/);
+ assert.ok(enquiry.includes('https://wa.me/6582187571?text='));
 });

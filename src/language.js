@@ -1,3 +1,4 @@
+import {enquiryIntro} from './customer-help.js';
 import {copy} from './zh-copy.js';
 import {productNames} from './zh-products.js';
 import {menuCatalog} from './menu-catalog.js';
@@ -15,6 +16,10 @@ export function chinese(s){
  if(s.startsWith('Estimated delivery by '))return '预计最迟于'+chinese(s.slice(22))+'送达';
  if(s.startsWith('Estimated delivery '))return '预计送达 '+s.slice(19).split(' – ').map(chinese).join(' 至 ');
  if(s.startsWith('Hi Saqina House, I’d like to book '))return '你好，我想预约'+s.split('to book ')[1].split('. What times')[0].split(', ').map(chinese).join('、')+'。请问有哪些可选时间？';
+ if(s.startsWith(enquiryIntro+'\n')){
+  const lines=s.split('\n').slice(1).map(line=>line.replace(/^(\d+ × )(.+)$/,(_,qty,name)=>qty+chinese(name)));
+  return ['你好，请问以下商品是否有货？请帮我确认价格和配送或自取方式。',...lines].join('\n');
+ }
  const question='Hi Saqina House, I have a question about ';
  if(s.startsWith(question))return '你好，我想咨询「'+chinese(s.slice(question.length))+'」的详情。';
  const pairing=s.match(/^Hi Saqina House, could you check if the (.+) with (.+) would suit me and confirm the price[?]$/);
@@ -66,8 +71,8 @@ export function setupLanguage(){
   const original=previous?.output===current?previous.source:current;
   if(!original?.startsWith('https://'))return;
   let output=original;
-  if(original==='https://www.peekaa.asia/#/b/saqina-house'){
-   if(lang==='zh')output='https://www.peekaa.asia/app?lang=zh#/b/saqina-house';
+  if(original==='https://peekaa.asia/app#/b/saqina-house'||original==='https://www.peekaa.asia/#/b/saqina-house'){
+   if(lang==='zh')output='https://peekaa.asia/app?lang=zh#/b/saqina-house';
   }else if(original.startsWith('https://wa.me/')){
    const url=new URL(original);
    if(lang==='zh'&&url.searchParams.has('text')){

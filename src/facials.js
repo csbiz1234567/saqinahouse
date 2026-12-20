@@ -109,7 +109,7 @@ ${requestButton('derma')}${treatmentHelp('derma')}${pair('sqn-lumiere')}</div></
 <p>Choose the S$150 full facial or the S$98 Raspberry session. Ask which boosters are available before booking.</p>
 ${requestButton('boosters')}<br><a target="_blank" rel="noopener noreferrer" href="https://wa.me/6582187571?text=Hi%20Saqina%2C%20which%20boosters%20can%20I%20choose%20for%20the%20S%24150%20full%20facial%3F">Ask about boosters ↗</a>${treatmentHelp('boosters')}</div>
 <div><small>Appointments</small><h2>Plan your visit</h2><p>Message us on WhatsApp to arrange your appointment. Peekaa lists separate services at different prices.</p>
-<a class="button" target="_blank" rel="noopener noreferrer" href="https://www.peekaa.asia/#/b/saqina-house">Other services on Peekaa ↗</a> <a target="_blank" rel="noopener noreferrer" href="https://wa.me/6582187571?text=Hi%20Saqina%2C%20could%20you%20help%20me%20choose%20a%20facial%3F">WhatsApp us ↗</a></div></section>
+<a class="button" target="_blank" rel="noopener noreferrer" href="https://peekaa.asia/app#/b/saqina-house">Other services on Peekaa ↗</a> <a target="_blank" rel="noopener noreferrer" href="https://wa.me/6582187571?text=Hi%20Saqina%2C%20could%20you%20help%20me%20choose%20a%20facial%3F">WhatsApp us ↗</a></div></section>
 
  <nav class="facial-nav"><a href="#shop">← Home</a><a href="#bag">View bag →</a></nav>
  </section>`;

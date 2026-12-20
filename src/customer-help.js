@@ -4,3 +4,17 @@ export function customerHelp(name='', treatment=false){
  return `<aside class="customer-help"><strong>${topic}</strong>
  <a target="_blank" rel="noopener noreferrer" href="https://wa.me/6582187571?text=${encodeURIComponent(message)}"><span>WhatsApp for more details</span> <span>+65 8218 7571</span></a></aside>`;
 }
+
+export const enquiryIntro='Hi Saqina House, could you confirm availability, prices and delivery or pickup for these items?';
+export function bagHelp(lines,bag){
+ // Keep long lists in separate drafts. Never include member or payment details.
+ const chunks=[];
+ for(const p of lines){
+  const line=bag[p.id]+' × '+p.name.replace(/[\r\n]+/g,' ');
+  if(!chunks.length||encodeURIComponent(chunks.at(-1)+'\n'+line).length>1150)chunks.push(enquiryIntro);
+  chunks[chunks.length-1]+='\n'+line;
+ }
+ return `<aside class="customer-help"><strong>Delivery &amp; pickup</strong>
+ <span>Online checkout is unavailable for this bag. Ask us to confirm availability and prices.</span>
+ ${chunks.map((text,i)=>`<a href="https://wa.me/6582187571?text=${encodeURIComponent(text)}" target="_blank" rel="noopener noreferrer"><span>Send my list on WhatsApp</span> ${chunks.length>1?'('+ (i+1)+'/'+chunks.length+')':''}</a>`).join('')}</aside>`;
+}

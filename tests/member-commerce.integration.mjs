@@ -13,7 +13,7 @@ try{
  await admin.unsafe(`create schema saqina;
  create role saqina_runtime_test;
  create table saqina.settings(rate int,pickup text,returns text,discount int);
- insert into saqina.settings values(500,'Synthetic pickup','Synthetic returns',0);
+ insert into saqina.settings values(500,'Synthetic pickup',null,0);
  create table saqina.products(id uuid primary key,catalog_key text,name text,photo text,size text,variant text,price int,eta text,visible boolean,physical int,reserved int default 0,available int generated always as (physical-reserved) stored,min_days int,max_days int,business boolean,check(reserved>=0 and physical>=reserved));
  create table saqina.orders(id uuid primary key,buyer uuid not null,buyer_email text,peekaa_member uuid,created timestamptz default now(),stage text default 'Awaiting payment',payment text default 'Pending',fulfilment text default 'Awaiting stock',items jsonb,total int,method text,destination text,terms jsonb,parcels jsonb default '[]');
  create table saqina.events(id bigint generated always as identity,order_id uuid,stage text,created timestamptz default now());

@@ -96,7 +96,7 @@ export function memberPanel(member){
  let summary;
  if(!wallet||wallet.loading)summary='<p role="status">Loading your rewards…</p>';
  else if(wallet.unavailable)summary='<p>Rewards are temporarily unavailable.</p><button data-act="retry-wallet">Try again</button>';
- else if(!wallet.joined)summary='<a href="https://www.peekaa.asia/#/b/saqina-house">Join Saqina House rewards ↗</a>';
+ else if(!wallet.joined)summary='<a href="https://wa.me/6582187571?text=Hi%20Saqina%20House%2C%20how%20can%20I%20join%20your%20rewards%20programme%3F" target="_blank" rel="noopener noreferrer">Ask about joining Saqina House rewards ↗</a>';
  else {
   const tier=typeof wallet.tier==='string'&&wallet.tier.trim()||'Not assigned';
   const balance=wallet.balance;

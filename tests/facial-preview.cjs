@@ -1,4 +1,4 @@
-const {chromium}=require('playwright'),assert=require('node:assert/strict');
+const {chromium}=require('playwright-core'),assert=require('node:assert/strict');
 const host='http://127.0.0.1:'+(process.env.SAQINA_PREVIEW_PORT || 4655);
 (async()=>{
  const b=await chromium.launch({channel:'chrome'});
@@ -12,8 +12,8 @@ const host='http://127.0.0.1:'+(process.env.SAQINA_PREVIEW_PORT || 4655);
    await p.waitForURL(host+'/#facials');
    await p.locator('#pn').waitFor();
    await p.evaluate(()=>window.shopDocument=document);
-   assert.equal(await p.locator('article a[href^="https://wa.me/6582187571"]').count(),4);
-   assert.equal(await p.locator('#packages a[href^="https://www.peekaa.asia"]').count(),1);
+   assert.equal(await p.locator('article .ask[href^="https://wa.me/6582187571"]').count(),4);
+   assert.equal(await p.locator('#packages a[href^="https://peekaa.asia/app"]').count(),1);
    assert.match(await p.locator('#packages').innerText(),/separate services/);
    await p.screenshot({path:'/tmp/facial-'+width+'.png',fullPage:true});
    assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth && document.images[0].naturalWidth>0));

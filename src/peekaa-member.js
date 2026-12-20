@@ -103,6 +103,9 @@ async function sameTab(url,renewed=false){
     const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier));
     sessionStorage.setItem(attemptKey,JSON.stringify({state,verifier,renewed,route:location.hash,until:Date.now()+15*60000}));
     url.searchParams.set('saqina_challenge',hex(new Uint8Array(digest)));
+    // Use Peekaa's public entry URL. Its HTTPS redirect establishes the canonical
+    // host before WebKit loads the login document. Messages still require www.
+    url.hostname='peekaa.asia';
     location.assign(url.href);
   }catch{
     reset();

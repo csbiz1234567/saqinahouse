@@ -20,7 +20,7 @@ export async function memberCheckout({sql,stripe,webhookSecret,origin,expirePaym
  const total=await sql.begin(async tx=>{
   const [settings]=await tx`select * from saqina.settings`;
   const destination=b.method==='Delivery'?typeof b.destination==='string'&&b.destination.length<=300?b.destination.trim():fail('Check delivery details.'):settings.pickup;
-  if(!destination||!settings.returns)fail('Fulfilment details are incomplete.');
+  if(!destination?.trim())fail('Fulfilment details are incomplete.');
   await tx`select set_config('shop.reason',${'Reserve '+id},true)`;
   const items=[];
   for(const i of [...b.items].sort((a,c)=>String(a.id).localeCompare(String(c.id)))){

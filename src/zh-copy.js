@@ -1,4 +1,12 @@
 export const copy = {
+  'Ask about joining Saqina House rewards ↗':'咨询如何加入 Saqina House 积分计划 ↗',
+  'Hi Saqina House, how can I join your rewards programme?':'你好，请问如何加入 Saqina House 积分计划？',
+  'Saqina House · Skincare & Facial Treatments in Singapore':'Saqina House · 新加坡护肤品与面部护理',
+  'Send my list on WhatsApp':'通过 WhatsApp 发送购物清单',
+  'Online checkout is unavailable for this bag. Ask us to confirm availability and prices.':'此购物袋暂时无法在线结账。请联系我们确认库存与价格。',
+  'Ask about availability':'咨询库存',
+  'Ask how to join on WhatsApp ↗':'通过 WhatsApp 咨询入会方式 ↗',
+  'Hi Saqina House, how do I join the S$99 lifetime VIP membership?':'你好，请问如何加入 S$99 终身 VIP 会员？',
   "SQN CELL REPAIR OIL": "SQN 细胞修护精华油",
   "Discover the oil →": "了解这款精华油 →",
   "Saqina House shop": "Saqina House 商店",

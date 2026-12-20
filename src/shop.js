@@ -1,4 +1,4 @@
-import {customerHelp} from './customer-help.js';
+import {customerHelp,bagHelp} from './customer-help.js';
 import {promotions} from './promotions.js';
 import {setupLanguage,searchTerms} from './language.js';
 import {scrollToSection} from './section-scroll.js';
@@ -70,9 +70,10 @@ const items=()=>state.products.filter(p=>bag[p.id]>0);
 let currentMember=null,memberName='',checkoutIdentity;
 const productStepper=p=>`<span class="product-stepper" data-product-stepper="${esc(p.id)}" ${bag[p.id]?'':'hidden'}><button type="button" data-act="add" data-id="${esc(p.id)}" aria-label="Increase quantity of ${esc(p.name)}">+</button><output aria-label="Quantity in bag">${bag[p.id]||0}</output><button type="button" data-act="minus" data-id="${esc(p.id)}" aria-label="Decrease quantity of ${esc(p.name)}">−</button></span>`;
 // Saving an item never reserves stock. The checkout also checks live quantities.
-const savedOnly=p=>p.catalogOnly||!(p.available>0);
+const offlineCheckout=live&&cfg.checkoutReady===false;
+const savedOnly=p=>offlineCheckout||p.catalogOnly||!(p.available>0);
 const pendingItem=p=>savedOnly(p)||bag[p.id]>p.available;
-const availability=p=>p.catalogOnly?'Coming soon':savedOnly(p)?(p.preorder===false?'Out of stock':'Pre-orders closed'):bag[p.id]>p.available?'Only '+p.available+' available':productDelivery(p).eta;
+const availability=p=>p.catalogOnly?'Coming soon':offlineCheckout&&p.available>0?'Ask about availability':savedOnly(p)?(p.preorder===false?'Out of stock':'Pre-orders closed'):bag[p.id]>p.available?'Only '+p.available+' available':productDelivery(p).eta;
 const addButton=p=>button(savedOnly(p)?'Save to bag':'Add to bag','add',p.id);
 const currentOffer=()=>productOffer(state.settings,live&&customerSignedIn()?peekaaMember.wallet:null);
 function productPrice(p){
@@ -166,7 +167,7 @@ function paintMiniBag(){
  <div><strong>${esc(p.brand||'Saqina House')}</strong><span>${esc(p.name)}</span>${pendingItem(p)?'<small style="display:block;color:#834c40">'+esc(availability(p))+'</small>':''}${!p.catalogOnly && displayPrice(p)!=null?'<small>'+bagPrice(p)+' each</small>':''}</div>
  <div class="line-end"><strong>${p.catalogOnly?listedPrice(p):money((currentOffer().vip?unitPrice(p.price,currentOffer()):p.price)*bag[p.id])}</strong>${quantityControls(p)}
  <button class="remove" data-act="remove" data-id="${esc(p.id)}" aria-label="Remove ${esc(p.name)}"><i aria-hidden="true"></i></button></div></article>`).join('')+'</div>'+
- offerMeter(lines,bag,currentOffer(),money)+(lines.some(pendingItem)?'<div class="shipping">Saved in your bag. Unavailable items can’t be checked out.</div>':'')+customerHelp()+'<div class="bag-summary"><strong>Subtotal'+(currentOffer().vip?' · VIP 20% off':state.settings.discount?' after discount':'')+'</strong><strong>'+(lines.some(p=>p.catalogOnly)?'Pending availability':money(total('Pickup')))+'</strong><a class="view-bag" href="#bag">View Bag</a></div>':count?'<a class="view-bag" href="#bag">View Bag</a>':'<p class="empty">Your bag is empty.</p>'));
+ offerMeter(lines,bag,currentOffer(),money)+(lines.some(pendingItem)?bagHelp(lines,bag):customerHelp())+'<div class="bag-summary"><strong>Subtotal'+(currentOffer().vip?' · VIP 20% off':state.settings.discount?' after discount':'')+'</strong><strong>'+(lines.some(p=>p.catalogOnly)?'Pending availability':money(total('Pickup')))+'</strong><a class="view-bag" href="#bag">View Bag</a></div>':count?'<a class="view-bag" href="#bag">View Bag</a>':'<p class="empty">Your bag is empty.</p>'));
 }
 function openBag(open){
  $('#mini-bag').hidden=!open;$('#bag-toggle').setAttribute('aria-expanded',String(open));
@@ -297,11 +298,11 @@ function refreshBag(){patchHTML(main,cart(),{preserve:items().length?['#checkout
 function cart(){
  const wallet=peekaaMember&&peekaaVerified ? walletSummary(peekaaMember.wallet) : '<p>Peekaa sign-in is required to place an order.</p>';
  if(!items().length && requests().length)return '<h1>Your bag</h1>'+requestSummary()+btn('Continue shopping','beauty');
- return '<h1>Your bag</h1>'+requestSummary()+offerMeter(items(),bag,currentOffer(),money)+(live&&!customerSignedIn()&&items().some(pendingItem)?button('Sign in to see member prices','peekaa-shop-login'):'')+(currentOffer().vip&&items().length?'<p><strong>VIP · 20% off products</strong> · You save '+money(items().reduce((sum,p)=>sum+(p.price-unitPrice(p.price,currentOffer()))*bag[p.id],0))+'</p>':'')+(live&&!customerSignedIn()&&items().length&&!items().some(pendingItem)?checkoutGate():'')+(live&&!items().some(pendingItem)?'<section class="bag-wallet">'+wallet+'</section>':'')+bagContents();
+ return '<h1>Your bag</h1>'+requestSummary()+offerMeter(items(),bag,currentOffer(),money)+(live&&!customerSignedIn()&&items().some(pendingItem)?button('Sign in to see member prices','peekaa-shop-login'):'')+(currentOffer().vip&&items().length?'<p><strong>VIP · 20% off products</strong> · You save '+money(items().reduce((sum,p)=>sum+(p.price-unitPrice(p.price,currentOffer()))*bag[p.id],0))+'</p>':'')+(live&&!customerSignedIn()&&items().length&&!items().some(pendingItem)?checkoutGate():'')+(live&&items().length&&!items().some(pendingItem)?'<section class="bag-wallet">'+wallet+'</section>':'')+bagContents();
 }
 function bagContents(){if(cfg.voucherTest&&bag[testItem.id])return sandboxBag();
- if(items().some(pendingItem))return '<p>Saved in your bag. Remove unavailable items or reduce quantities before checkout.</p>'+
-  items().map(p=>'<div class="card row" data-product-id="'+esc(p.id)+'"><span>'+esc(p.name)+' · '+bagPrice(p)+'<br><strong>'+esc(availability(p))+'</strong></span>'+quantityControls(p)+button('Remove','remove',p.id)+'</div>').join('')+customerHelp()+btn('Continue shopping','beauty');
+ if(items().some(pendingItem))return (offlineCheckout?'':'<p>Saved in your bag. Remove unavailable items or reduce quantities before checkout.</p>')+
+  items().map(p=>'<div class="card row" data-product-id="'+esc(p.id)+'"><span>'+esc(p.name)+' · '+bagPrice(p)+'<br><strong>'+esc(availability(p))+'</strong></span>'+quantityControls(p)+button('Remove','remove',p.id)+'</div>').join('')+bagHelp(items(),bag)+btn('Continue shopping','beauty');
  return (items().length>1?'<p>Items may ship separately.</p>':'')+(!items().length?'<p>Your bag is empty.</p>'+btn('Browse pre-orders','shop'):items().map(p=>'<div class="card row" data-product-id="'+esc(p.id)+'"><span>'+esc(p.name)+' · '+esc(productDelivery(p).eta)+' · '+bagPrice(p)+'</span><span>'+button('−','minus',p.id)+' '+bag[p.id]+' '+button('+','add',p.id)+'</span></div>').join('')+customerHelp()+'<form class="panel" id="checkout">'+checkoutChoice()+'<h2>Fulfilment</h2><label>Receive your order<select name="method"><option>Delivery</option>'+(state.settings.pickup?'<option>Pickup</option>':'')+'</select></label><div id="destination"></div><small id="draft-status" role="status"></small><ul id="checkout-estimates" aria-label="Delivery estimates" hidden></ul><p id="total"></p>'+(live&&!customerSignedIn()?button('Sign in with Peekaa to checkout','peekaa-shop-login'):'<button>'+(live?'Continue to payment':'Place sample pre-order')+'</button>')+'</form>')}
 function fulfil(){const f=$('#checkout');if(!f)return;const m=f.methodChoice?.value||f.elements.namedItem('method').value;patchHTML($('#destination'),m==='Pickup'?'<p>'+esc(state.settings.pickup)+'</p>':(live||sandbox)?input('Delivery address and postal code','destination',sandbox?draft.fields.destination:'','required maxlength="300" autocomplete="street-address"'):'<p>Sample delivery address is used in this preview.</p>');updateTotal(m)}
 function updateTotal(m){
@@ -359,7 +360,7 @@ function ownerPage(){
 function walletSummary(wallet,profile=false){
  if(wallet?.loading)return '<p role="status">Loading your rewards…</p>';
  if(!wallet||wallet.unavailable)return '<p>Peekaa wallet temporarily unavailable.</p>'+button('Retry wallet','retry-wallet');
- if(!wallet.joined)return '<p>Join the Saqina House programme in Peekaa to see your rewards here.</p><a href="https://www.peekaa.asia/#/b/saqina-house">View Saqina House on Peekaa</a>';
+ if(!wallet.joined)return '<p>Join the Saqina House programme in Peekaa to see your rewards here.</p><a href="https://peekaa.asia/app#/b/saqina-house">View Saqina House on Peekaa</a>';
  const rewards=(wallet.rewards||[]).filter(currentReward);
  const benefits=(wallet.benefits||[]).filter(item=>item.available && currentReward(item));
  const available=[...rewards,...benefits];
