@@ -1,6 +1,7 @@
 const assert=require("node:assert/strict")
 const {chromium,webkit}=require('playwright-core')
 ;(async()=>{const {menuCatalog}=await import('../src/menu-catalog.js')
+ const {listedInStore}=await import('../src/storefront-visibility.js')
 await Promise.all([390,1366].map(async width=>{
  const b=await(width===390?webkit.launch():chromium.launch({channel:'chrome'}))
  try{for(const lang of ['en','zh']){
@@ -39,7 +40,7 @@ await Promise.all([390,1366].map(async width=>{
  location.hash='bag';for(let i=0;i<100&&!document.querySelector('main .facial-requests');i++)await delay(100);scan()
  if(!document.querySelector('main .customer-help a')||!document.querySelector('main .facial-requests a'))errors.add('bag')
  return {products:all.size,treatments:btns.length,unique:links.size,messages:messages.size,errors:[...errors].slice(0,8)}
- },{lang,ids:menuCatalog.map(p=>p.id)})
+ },{lang,ids:menuCatalog.filter(listedInStore).map(p=>p.id)})
  console.log(width,lang,result)
  assert.deepEqual(result.errors,[])
  assert.equal(result.treatments,5)

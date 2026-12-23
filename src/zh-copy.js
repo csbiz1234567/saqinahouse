@@ -1,4 +1,10 @@
 export const copy = {
+  'Fu Tea':'茯茶',
+  'Wellness':'养生',
+  'Fermented dark tea from Hunan, China':'来自中国湖南的后发酵黑茶',
+  'Explore Fu Tea →':'了解茯茶 →',
+  'Tea bags and tea bricks':'袋泡茶与茯砖茶',
+  'Search products':'搜索商品',
   'Ask about joining Saqina House rewards ↗':'咨询如何加入 Saqina House 积分计划 ↗',
   'Hi Saqina House, how can I join your rewards programme?':'你好，请问如何加入 Saqina House 积分计划？',
   'Saqina House · Skincare & Facial Treatments in Singapore':'Saqina House · 新加坡护肤品与面部护理',

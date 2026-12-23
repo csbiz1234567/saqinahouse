@@ -207,3 +207,18 @@ body.owner-view .announcement :is(a,span){display:none}
 .customer-help strong{display:block}
 .customer-help a,.facials #packages .customer-help a{display:block;padding:5px 0;color:#75283f;white-space:normal;text-underline-offset:3px}
 .customer-help a span:last-child{display:inline-block;white-space:nowrap}
+
+.tea-result{display:flex;align-items:center;gap:16px;width:fit-content;background:#f4efe4;color:#283d31;text-decoration:none;padding-right:20px;margin-bottom:24px}
+.tea-result span{font:26px Georgia,"Songti SC",serif}
+.tea-result img{width:100px;height:80px;object-fit:cover}
+.tea-result:hover span{text-decoration:underline}
+.wellness-card{display:grid;grid-template-columns:minmax(0,48%) 1fr;align-items:center;margin:22px 0 34px;background:#edeee4;color:#233d32;text-decoration:none;overflow:hidden}
+.wellness-card img{width:100%;height:100%;max-height:390px;object-fit:cover}
+.wellness-card div{padding:32px 11%}
+.wellness-card small{font:600 12px/1.5 system-ui;color:#945527;letter-spacing:.16em;text-transform:uppercase}
+.wellness-card h2{font:normal clamp(38px,5vw,68px)/1.1 Georgia,"Songti SC",serif;margin:12px 0 16px}
+.wellness-card p{font:16px/1.5 system-ui;margin:0}
+.wellness-card span{display:inline-block;margin-top:24px;border-bottom:1px solid;font:500 15px/1.7 system-ui}
+.wellness-card:hover span{color:#945527}
+@media(max-width:620px){.wellness-card{display:block}.wellness-card img{display:block;height:auto}.wellness-card div{padding:22px}.wellness-card p{font-size:14px}}
+@media(min-width:1280px){.header-navigation .categories{gap:clamp(14px,calc(6vw - 66px),26px)}}

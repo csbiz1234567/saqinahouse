@@ -18,7 +18,7 @@ const origin=process.env.SAQINA_PREVIEW_ORIGIN||'http://127.0.0.1:4688';
    assert.equal(await p.locator('html').getAttribute('lang'),'zh-Hans');
    assert.deepEqual(await prices(),before);
    const names=await p.locator('.sku h3').allTextContents();
-   assert.equal(names.length,65);
+   assert.equal(names.length,62);
    assert.ok(names.every(n=>/\p{Script=Han}/u.test(n)));
    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
    assert.match(await p.locator('.service-strip [href*="peekaa.asia"]').first().getAttribute('href'),/lang=zh/);

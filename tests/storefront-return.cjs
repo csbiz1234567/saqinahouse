@@ -110,7 +110,7 @@ global.fetch=async(url,opts)=>{
  });
  await page.goto(host+'/#beauty',{waitUntil:'domcontentloaded'});
  await page.locator('.sku').first().waitFor();
- assert.equal(await page.locator('.sku').count(),65);
+ assert.equal(await page.locator('.sku').count(),62);
  assert.equal(await page.locator('.sku .price').getByText('Price pending').count(),0);
  assert.equal(await page.locator('.sku:has([data-id="sqn-cell-repair"]) .price').innerText(),'S$198.00');
  await page.waitForFunction(()=>document.querySelector('video.ready')?.videoWidth===1280);
@@ -152,7 +152,7 @@ global.fetch=async(url,opts)=>{
    await page.keyboard.press('Escape');
    assert.equal(await page.locator('#member-panel').isVisible(),false);
  }
- if(routeName==='beauty')assert.equal(await page.locator('.sku .price').filter({hasText:'20% off'}).count(),65);
+ if(routeName==='beauty')assert.equal(await page.locator('.sku .price').filter({hasText:'20% off'}).count(),62);
  if(routeName==='bag')assert.match(await page.locator('main').innerText(),/VIP · 20% off/);
  if(routeName.startsWith('product/'))assert.match(await page.locator('.product-detail .price').innerText(),/20% off/);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);

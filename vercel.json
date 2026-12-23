@@ -1,5 +1,6 @@
 {
   "outputDirectory": "public",
+  "rewrites": [{"source": "/fu-tea", "destination": "/fu-tea.html"}],
   "headers": [
     {
       "source": "/(.*)",

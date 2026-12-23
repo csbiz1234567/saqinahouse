@@ -1,3 +1,4 @@
+import {listedInStore} from '../src/storefront-visibility.js';
 import {productOffer,merchandiseTotal,unitPrice} from '../src/member-pricing.js';
 import {randomUUID} from 'node:crypto';
 import {productDelivery} from '../src/fulfilment.js';
@@ -26,7 +27,8 @@ export async function memberCheckout({sql,stripe,webhookSecret,origin,expirePaym
   for(const i of [...b.items].sort((a,c)=>String(a.id).localeCompare(String(c.id)))){
    const qty=integer(i.qty,1,99);
    const [p]=await tx`update saqina.products set reserved=reserved+${qty} where visible and (id::text=${i.id} or catalog_key=${i.id}) and price is not null and available>=${qty} returning *`;
-   if(!p)fail('Availability changed. Refresh your bag.');
+   // Check the resolved row even when a stale bag uses its UUID. Throwing rolls back the reservation.
+   if(!p || !listedInStore(p))fail('Availability changed. Refresh your bag.');
    if(items.some(x=>x.id===p.id))fail('Combine duplicate items.');
    const {eta,leadTime}=productDelivery(p);
    items.push({id:p.id,catalog_key:p.catalog_key,name:p.name,photo:p.photo,size:p.size,variant:p.variant,price:p.price,eta,qty,leadTime,shipping:'Items may ship separately'});

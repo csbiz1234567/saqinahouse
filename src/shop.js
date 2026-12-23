@@ -1,3 +1,4 @@
+import {listedInStore} from './storefront-visibility.js';
 import {customerHelp,bagHelp} from './customer-help.js';
 import {promotions} from './promotions.js';
 import {setupLanguage,searchTerms} from './language.js';
@@ -119,7 +120,9 @@ function products(list=state.products){
 function productList(route){
  const saved=route==='wishlist',query=saved?'':decodeURIComponent(route.slice(7));
  const list=state.products.filter(p=>p.id!==testItem.id).filter(p=>saved?savedIds().includes(p.id):(p.catalogOnly||live)&&searchTerms(p,productCategories.find(c=>c[0]===categoryOf(p))?.[1]).includes(query.toLowerCase()));
- return '<h1>'+(saved?'Wish List':'Search results')+'</h1>'+(saved?'':'<p>Results for “'+esc(query)+'”</p>')+(list.length?products(list):'<p>'+(saved?'Your wish list is empty.':'No matching products.')+'</p>'+btn('Browse beauty products','beauty'));
+ const tea=!saved && query.trim() && ['fu tea','fuzhuan','fu brick tea','dark tea','wellness','养生','茯茶','茯砖茶','黑茶'].some(term=>term.includes(query.trim().toLowerCase()));
+ const teaLink=tea?'<a class="tea-result" href="/fu-tea"><img src="/fu-tea.jpg" alt=""><span>Fu Tea</span> ↗</a>':'';
+ return '<h1>'+(saved?'Wish List':'Search results')+'</h1>'+(saved?'':'<p>Results for “'+esc(query)+'”</p>')+teaLink+(list.length?products(list):tea?'':'<p>'+(saved?'Your wish list is empty.':'No matching products.')+'</p>'+btn('Browse beauty products','beauty'));
 }
 // Keep the same hero above filtered results so category links have a stable destination.
 const collectionRoute=hash=>hash==='#beauty'||hash==='#collection'||hash.startsWith('#category/');
@@ -139,15 +142,21 @@ function shop(){
  const heading=key==='professional'?'Professional care':productCategories.find(c=>c[0]===key)?.[1]||'Products';
  const catalogue=state.products.filter(p=>p.id!==testItem.id&&(p.catalogOnly||live));
  const list=catalogue.filter(p=>matchesCategory(p,key));
- const filters='<nav class="collection-filters" aria-label="Filter products">'+[...productCategories,['professional','Professional care']].map(([id,label])=>'<a href="'+(id==='all'?'#beauty':'#category/'+id)+'"'+(key===id?' aria-current="page"':'')+'>'+label+' <span>'+catalogue.filter(p=>matchesCategory(p,id)).length+'</span></a>').join('')+'</nav>';
+ // Fu Tea is an enquiry-only listing until packs, prices and stock are confirmed.
+ const teaCard=`<a class="wellness-card" href="/fu-tea">
+   <img src="/fu-tea.jpg" alt=""><div><small>Wellness</small><h2>Fu Tea</h2>
+   <p>Fermented dark tea from Hunan, China</p><p>Tea bags and tea bricks</p>
+   <span>Explore Fu Tea →</span></div></a>`;
+ const filters='<nav class="collection-filters" aria-label="Filter products">'+[...productCategories,['professional','Professional care']].map(([id,label])=>'<a href="'+(id==='all'?'#beauty':'#category/'+id)+'"'+(key===id?' aria-current="page"':'')+'>'+label+' <span>'+(catalogue.filter(p=>matchesCategory(p,id)).length+Number(id==='wellness'||id==='all'))+'</span></a>').join('')+'</nav>';
  const banner=`<section class="campaign"><div><small>${discount?'SAQINA HOUSE PROMOTION':'PEEKAA MEMBER BENEFITS'}</small>
  <h2>${discount?esc(currentOffer().vip?'Saqina VIP pricing':state.settings.promo||'Beauty offers'):'Beauty rewards'}</h2>
  <p>${discount?discount+'% off the collection':'Earn rewards on eligible beauty orders.'}</p><a href="#beauty">Shop beauty</a></div>
  <img src="/youxi-4-19.png" alt="YOUXI serum"></section>`;
+ if(key==='wellness')return `<section class="collection" id="collection"><div class="intro"><h1>Wellness</h1></div>${filters}${teaCard}${list.length?products(list):''}</section>`;
  if(location.hash==='#promotions')return promotions()+(discount?banner:'');
- return (state.products.some(p=>p.id==='sqn-cell-repair')?opening():'')+`<section class="collection" id="collection"><div class="intro"><h1>${heading}</h1><p>${list.length} products</p><p>Explore the pre-order collection.</p></div>
+ return (state.products.some(p=>p.id==='sqn-cell-repair')?opening():'')+`<section class="collection" id="collection"><div class="intro"><h1>${heading}</h1><p>${list.length+Number(key==='all')} products</p><p>Explore the pre-order collection.</p></div>
  ${key==='all'?'<a class="facial-banner" href="#facials"><img src="/facial-ritual.jpg" alt=""><span>Facial treatments from S$98<small>Find my facial →</small></span></a>':''}
- ${filters}${(state.products.length?(list.length?products(list):'<p>No products in this category yet.</p>'):'<p>The first collection is on its way.</p>')}</section>`+banner+customerHelp();
+ ${filters}${key==='all'?teaCard:''}${(state.products.length?(list.length?products(list):'<p>No products in this category yet.</p>'):'<p>The first collection is on its way.</p>')}</section>`+banner+customerHelp();
 }
 function quantityControls(p){
  const control=(label,action,description)=>'<button type="button" data-act="'+action+'" data-id="'+esc(p.id)+'" aria-label="'+description+' '+esc(p.name)+'">'+label+'</button>';
@@ -499,7 +508,7 @@ async function render({memberVerified=false}={}){const sequence=++renderSequence
  const nextState=live?((await initial) ?? await api('catalog')):JSON.parse(localStorage.getItem(demoKey)||'null')||structuredClone(seed);
  if(sequence!==renderSequence||location.hash!==requestedRoute)return;
  state=nextState;
- state.products=managedCatalog(state.products).filter(p=>!live||p.visible===true);
+ state.products=managedCatalog(state.products).filter(p=>listedInStore(p)&&(!live||p.visible===true));
  if(cfg.voucherTest)state.products.push(testItem);
  const data=live?(session&&requestedRoute==='#owner'?await api('orders'):{admin:false,orders:[]}):{admin:true,orders:state.orders};
  if(sequence!==renderSequence||location.hash!==requestedRoute)return;

@@ -25,7 +25,7 @@ http.createServer(async (req, res) => {
     res.setHeader('Content-Type','application/json');
     return res.end(JSON.stringify({live:false, localCheckout:true,peekaaLocal:true}));
   }
-  const name = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
+  const name = url.pathname === '/' ? 'index.html' : url.pathname==='/fu-tea' ? 'fu-tea.html' : url.pathname.slice(1);
   if (!/^[\w.-]+$/.test(name)) {res.writeHead(404).end();return;}
   try {
     const data = await readFile(new URL(name,root));

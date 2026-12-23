@@ -40,6 +40,14 @@ try{
  assert.equal(paymentCalls,0);assert.equal((await admin`select count(*)::int as n from saqina.orders`)[0].n,before);assert.equal((await admin`select reserved from saqina.products`)[0].reserved,0);
  const verified={...options,verifyMember:async()=>{verifyCalls++;return a}};
  await assert.rejects(customerAction({...req,headers:{...req.headers,origin:'https://attacker.example'}},response(),verified),{status:403});assert.equal(verifyCalls,0);
+ // A stocked item on hold cannot be ordered by either public key or raw inventory ID.
+ await admin`update saqina.products set catalog_key='youxi-8-17' where id=${product}`;
+ for(const id of [product,'youxi-8-17']){
+   await assert.rejects(customerAction(req,response(),{...verified,body:{...body,items:[{id,qty:2}]}}),/Availability changed/);
+   assert.equal(paymentCalls,0);
+   assert.equal((await admin`select reserved from saqina.products`)[0].reserved,0);
+ }
+ await admin`update saqina.products set catalog_key='synthetic-oil' where id=${product}`;
  const res=response();assert.equal(await customerAction(req,res,verified),true);assert.equal(paymentCalls,1);
  const [saved]=await admin`select * from saqina.orders where id=${res.value.orderId}`;
  assert.equal(saved.buyer,a.id);assert.equal(saved.peekaa_member,a.id);assert.equal(saved.buyer_email,null);assert.equal(saved.total,4000);

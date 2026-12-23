@@ -1,5 +1,5 @@
 export const productCategories = [
- ['all','All products'],['oils','Face oils'],['cleansers','Cleansers'],['toners','Toners & mists'],
+ ['all','All products'],['wellness','Wellness'],['oils','Face oils'],['cleansers','Cleansers'],['toners','Toners & mists'],
  ['serums','Serums & essences'],['moisturisers','Moisturisers'],['masks','Face masks'],
  ['body','Body care'],['sets','Sets & kits'],['dressings','Skin dressings']
 ];
@@ -7,6 +7,7 @@ export function categoryOf(p){
  if(productCategories.some(([key])=>key!=='all'&&key===p.category_key))return p.category_key;
  if(p.category==='Face oils')return 'oils';
  const n=p.name.toLowerCase();
+ if(/^(fu (brick )?tea\b|茯砖?茶)/.test(n))return 'wellness';
  if(/dressing/.test(n))return 'dressings';
  if(/\b(set|kit)\b/.test(n))return 'sets';
  if(/body/.test(n))return 'body';
