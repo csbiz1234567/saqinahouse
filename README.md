@@ -11,7 +11,13 @@ Use Stripe test keys first. Set STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET and SHO
 Set VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT for device alerts. Confirm receipt on actual installed customer and owner devices. Order history persists even when a push is missed. The current implementation attempts immediate delivery without a retry queue.
 
 ## Operating the shop
-In Owner dashboard, add products with SGD price, image URL, lead time and pre-order allocation. Adjustments add to or subtract from the remaining supplier allocation. Configure delivery, pickup instructions, return text, and a storewide discount under Shop settings. A customer's order snapshots pricing, items and fulfilment terms. Owner status changes append to the order history. Physical receiving by SKU, split shipments and return/refund case management are outside this first version.
+Open **Inventory** to find a product by name or SKU. Use **Update stock → Set the total on hand** for a count. Include reserved units. The preview shows how many remain available. Use **Receive incoming stock** for a shipment you have already recorded as incoming. Only pre-orders include incoming stock in the available total. New products start hidden. Select individual products before choosing **Bulk edit**.
+
+In **Orders & delivery**, start with overdue orders and **To prepare**. Verify payment and any refund before packing. Record the courier and tracking number at dispatch. Reduce the quantities for a partial shipment. For pickup, choose **Ready for pickup** and then **Mark as collected** after handover. Keep proof private. A cancellation or return changes stock. Handle the refund separately in Stripe.
+
+On phones, **More → Settings** opens delivery fees, pickup instructions, returns and promotions. A zero fee means free delivery. Use **Activity log** for stock history.
+
+For a private local rehearsal, run `npm run build` then `node tests/owner-preview.mjs`. Use the printed loopback URL with fictional data. With Playwright Core, WebKit and Chrome available, run `node tests/owner-operations.cjs` while the server is running. The preview uses an in-memory adapter for workspace actions and simulated authentication. It cannot verify production permissions, payments, notifications or image uploads.
 
 Review the first real collection, payment lifecycle, authorization, fulfilment policies, cross-device tracking and device notifications before launch. Configure the custom domain, auth redirects, Stripe endpoint and SHOP_ORIGIN together when switching hosts.
 

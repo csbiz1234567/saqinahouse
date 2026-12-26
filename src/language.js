@@ -31,7 +31,7 @@ export function chinese(s){
  return s.replace(/^(\d+) of (\d+) products$/,'显示 $1 件，共 $2 件').replace(/^(\d+) selected$/,'已选 $1 件')
  .replace(/^(\d+) paid orders$/,'$1 笔已付款订单').replace(/^(\d+) matching$/,'$1 条结果')
  .replace(/^Edit filtered [(](\d+)[)]$/,'编辑筛选结果（$1）').replace(/^Bulk edit [(](\d+)[)]$/,'批量编辑（$1）')
- .replace(/^(\d+) on hand$/,'现有库存 $1').replace(/^(\d+) reserved$/,'已预留 $1').replace(/^(\d+) available$/,'可售 $1')
+ .replace(/^(\d+) needed$/,'需要 $1 件').replace(/^(\d+) on hand$/,'现有库存 $1').replace(/^(\d+) reserved$/,'已预留 $1').replace(/^(\d+) available$/,'可售 $1')
  .replace(/^([\d–-]+) days$/,'$1 天').replace(/^Shopping bag, (\d+) items?$/,'购物袋，共 $1 件')
  .replace(/^(\d+) products?$/,'$1 件商品').replace(/^(\d+) pieces$/,'$1 件').replace(/^(\d+) vials$/,'$1 支')
  .replace(/^([\d,]+) points?$/i,'$1 积分').replace(/^Only (\d+) available$/,'仅剩 $1 件')

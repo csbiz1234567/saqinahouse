@@ -1,3 +1,4 @@
+import {orderCopy} from './owner-orders-zh.js'
 export const copy = {
   "Online ordering is paused":"暂时无法在线下单",
   "Browse skincare":"浏览护肤品",
@@ -301,3 +302,31 @@ Object.assign(copy,{
  'Check my membership →':'查看我的会员资格 →','First trial S$398 →':'首次体验 S$398 →',
  'S$98 per session →':'每次 S$98 →','S$150 total →':'共 S$150 →','S$480 per session →':'每次 S$480 →'
 });
+
+Object.assign(copy,orderCopy)
+Object.assign(copy,{
+ 'More':'更多','Review settings':'查看设置','Search inventory':'搜索库存','Name or SKU':'商品名或货号',
+ 'Stock filters':'筛选库存','Stock OK':'库存充足','Select all':'全选','Select all filtered products':'选择筛选出的所有商品',
+ 'No matching products':'找不到商品','Try another name or clear the filters.':'请尝试其他名称或清除筛选条件。',
+ 'Update stock':'更新库存','Add product':'新增商品','Set price':'设置售价','What changed?':'如何更新库存？',
+ 'Set the total on hand':'填写盘点后的现有总数','Total units on hand':'现有总数','Count everything here, including units reserved for orders.':'请计算所有现货，包括已为订单预留的数量。',
+ 'Add new stock':'新增现货','Units to add':'新增数量','Use this only for new stock that was never marked incoming.':'仅适用于从未登记为在途的货品。',
+ 'Remove stock':'扣减现货','Units to remove':'扣减数量','For damage, loss or stock taken off the shelf.':'用于破损、丢失或已下架的货品。',
+ 'Receive incoming stock':'在途商品入库','Units received':'收到的数量','Move units from incoming to on hand without counting them twice.':'在途转为现货，不会重复计算。',
+ 'Add incoming stock':'登记在途库存','Units on the way':'在途数量','Only include confirmed incoming units.':'只登记已确认的在途商品。',
+ 'Reduce incoming stock':'扣减在途库存','Units no longer expected':'已取消的数量','Remove units that will no longer arrive.':'移除不会送达的在途商品。',
+ 'If an expected shipment arrived, choose “Receive incoming stock” instead.':'若收到已登记的在途商品，请选择“在途商品入库”。',
+ 'Available stock includes incoming pre-orders.':'可售数量包括可预购的在途库存。','Note (optional)':'备注（选填）','Save stock':'保存库存',
+ 'Enter a whole number.':'请输入整数。','This matches the current count.':'与当前库存一致。','Enter at least one unit.':'请输入至少一件。',
+ 'Change up to 99,999 units at a time.':'一次最多更改 99,999 件。','You can only remove units you have on hand.':'扣减数量不能超过现货数量。',
+ 'This exceeds the incoming quantity.':'超过在途数量。','Keep enough stock for existing reservations.':'请保留足够库存给已有订单。','Enter a smaller quantity.':'请填写较小的数量。',
+ 'This product is excluded from the storefront.':'此商品不在店铺展示。','This record changed. Refresh and check it before saving again.':'记录已更新，请刷新核对后再保存。',
+ 'Refresh now':'立即刷新','Saving…':'正在保存…','Stock saved':'库存已保存','Product added':'商品已新增','Changes saved':'修改已保存',
+ 'Online payments are off.':'在线付款已关闭。','No priced, visible products have available stock.':'已上架并标价的商品均无可售库存。','Paid orders are paused in Settings.':'已在设置中暂停接受付款。',
+ 'Check the stock on hand before sending.':'发货前请核对现货数量。','Update Selling price':'更改售价','Update Category':'更改分类','Update Visibility':'更改展示状态',
+ 'Update Delivery estimate':'更改预计送达时间','Update Fulfilment':'更改供货方式','Close':'关闭','Sign out':'退出登录'
+})
+Object.assign(copy,{
+ 'Delivery and pickup':'配送与自取','Enter 0 for free delivery.':'免运费请填 0。','Location, opening hours and collection instructions':'自取地点、营业时间与取货说明',
+ 'Storewide promotion':'全店促销','New products start hidden. Add stock before making them visible.':'新商品默认隐藏，请先添加库存再上架。'
+})

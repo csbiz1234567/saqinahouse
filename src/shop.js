@@ -455,7 +455,21 @@ function ownerPage(){
  const s=state.settings;
  const heading='<header class="owner-heading"><h1>Saqina House <small>Owner dashboard</small></h1><a href="#beauty">View shop ↗</a></header>'+
  '<nav class="owner-tabs" aria-label="Owner tools">'+['Inventory','Sales & orders','Settings'].map(tab=>'<button data-owner-tab="'+esc(tab)+'" aria-pressed="'+(ownerTab===tab)+'">'+esc(tab)+'</button>').join('')+'</nav>';
- return heading+(ownerTab==='Inventory'?inventory():ownerTab==='Sales & orders'?salesSummary()+'<h2>Orders</h2>'+orderList(true):'<h2>Shop settings</h2><form id="settings" class="panel">'+(live?checkoutSettings(s):'')+input('Delivery rate (SGD)','rate',s.rate/100,'required type="number" step=".01" min="0"')+input('Pickup address and instructions','pickup',s.pickup)+'<label>Returns policy<textarea name="returns" maxlength="3000">'+esc(s.returns)+'</textarea></label>'+input('Promotion title','promo',s.promo)+input('Storewide discount (%)','discount',s.discount,'required type="number" min="0" max="99"')+'<button>Save settings</button></form>');
+ if(ownerTab==='Inventory')return heading+inventory();
+ if(ownerTab==='Sales & orders')return heading+salesSummary()+'<h2>Orders</h2>'+orderList(true);
+ return heading+'<h2>Shop settings</h2>'+shopSettingsForm(s);
+}
+function shopSettingsForm(s){
+ return '<form id="settings" class="panel">'+(live?checkoutSettings(s):'')+
+  '<fieldset class="checkout-controls"><legend>Delivery and pickup</legend>'+
+  input('Delivery rate (SGD)','rate',s.rate/100,'required type="number" inputmode="decimal" step=".01" min="0" max="1000"')+
+  '<small>Enter 0 for free delivery.</small>'+
+  '<label>Pickup address and instructions<textarea name="pickup" maxlength="300" placeholder="Location, opening hours and collection instructions">'+esc(s.pickup||'')+'</textarea></label></fieldset>'+
+  '<label>Returns policy<textarea name="returns" maxlength="3000">'+esc(s.returns||'')+'</textarea></label>'+
+  '<details class="promo-settings" '+(s.discount?'open':'')+'><summary>Storewide promotion</summary>'+
+  input('Promotion title','promo',s.promo,'maxlength="300"')+
+  input('Storewide discount (%)','discount',s.discount,'required type="number" min="0" max="99"')+
+  '</details><button>Save settings</button></form>';
 }
 function walletSummary(wallet,profile=false){
  if(wallet?.loading)return '<p role="status">Loading your rewards…</p>';
@@ -674,7 +688,7 @@ async function render({memberVerified=false}={}){const sequence=++renderSequence
  const info=await api('workspace')
  if(sequence===renderSequence&&location.hash==='#owner')workspace(main,{...info,orders,ownerTestOrders,api,render,esc,money,salesSummary,
    canReadPeekaaSales:data.canReadPeekaaSales,checkoutReady:cfg.paymentsConfigured??cfg.checkoutReady,shopSettings:state.settings,
-   settings:()=>{ownerTab='Settings';return ownerPage().split('</nav>').pop()}})
+   settings:()=>shopSettingsForm(state.settings)})
  }
  if(sandbox&&$('#checkout')&&!$('#destination')?.children.length)$('#checkout').elements.namedItem('method').value=draft.fields.method;fulfil();
  if(sandbox&&route==='account'&&currentMember){const el=$('#wallet-balance');const w=await peekaa('wallet',{});el.textContent='Peekaa wallet · '+w.balance+' '+w.unit;}
@@ -713,7 +727,7 @@ window.addEventListener('hashchange',event=>{
  render();
 });
 window.addEventListener('focus',()=>{if((trackingRoute(location.hash)||location.hash==='#owner')&&!document.activeElement?.closest('form'))render()});
-document.addEventListener('input',e=>{if(e.target.id==='inventory-search'){inventorySearch=e.target.value;inventoryPage=0;patchHTML($('#inventory-results'),inventoryTable());return}if(sandbox&&e.target.name==='destination')saveDraft({destination:e.target.value}).catch(err=>message(err.message))});
+document.addEventListener('input',e=>{if(e.target.id==='inventory-search'&&!e.target.closest('#ow')){inventorySearch=e.target.value;inventoryPage=0;patchHTML($('#inventory-results'),inventoryTable());return}if(sandbox&&e.target.name==='destination')saveDraft({destination:e.target.value}).catch(err=>message(err.message))});
 document.addEventListener('change',e=>{
  if(e.target.id==='inventory-category'){inventoryCategory=e.target.value;inventoryPage=0;patchHTML($('#inventory-results'),inventoryTable());return}
  if(e.target.name==='method'){if(live){rememberMethod(e.target.value);clearProblem();return updateTotal(e.target.value)}if(sandbox)saveDraft({method:e.target.value}).catch(err=>message(err.message));fulfil()}
