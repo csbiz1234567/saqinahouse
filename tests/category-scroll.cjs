@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const url=process.env.SAQINA_PREVIEW_ORIGIN||'http://127.0.0.1:4655';
 (async()=>{
  for(const width of [390,1366,320]){
-  const browser=await (width===320?webkit.launch():chromium.launch({channel:'chrome'}));
+  const browser=await (width===320?webkit.launch({executablePath:process.env.WEBKIT_PATH}):chromium.launch({channel:'chrome'}));
   try{
    const page=await browser.newPage({viewport:{width,height:844},isMobile:width<500,hasTouch:width<500,reducedMotion:'no-preference'});
    page.setDefaultTimeout(4000);

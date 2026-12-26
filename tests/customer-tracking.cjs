@@ -26,7 +26,7 @@ const server=http.createServer(async(req,res)=>{
   if(!member){json({error:'Sign in required'},401);return}
   fixture.normalPurchased=true;res.writeHead(302,{Location:'/#orders'}).end();return;
  }
- if(url.pathname==='/index.html'&&url.searchParams.has('saqina_handoff')&&process.env.SAQINA_TRACKING_PREVIEW_PORT){
+ if(url.pathname==='/login/saqinahouse'&&url.searchParams.has('saqina_handoff')&&process.env.SAQINA_TRACKING_PREVIEW_PORT){
   res.writeHead(200,{'Content-Type':'text/html'});res.end('<h1>Synthetic Peekaa sign-in</h1><script>const state=new URL(location).searchParams.get("saqina_handoff");addEventListener("message",e=>{if(e.origin===location.origin&&e.data?.type==="saqina-shop-connect")e.source.postMessage({type:"peekaa-shop-return",state:e.data.state,token:"fixture.signature"},location.origin)});opener.postMessage({type:"peekaa-shop-ready",state},location.origin)</script>');return;
  }
  if(url.pathname==='/api/member'){
@@ -44,8 +44,8 @@ const server=http.createServer(async(req,res)=>{
  }
  if(url.pathname==='/api/shop'){
   const action=url.searchParams.get('action');
-  if(action==='config'){json({live:true,voucherTest:true,url:'https://fixture.supabase.co',key:'fixture-public-key',vapid:''});return}
-  if(action==='catalog'){json({settings:{rate:500,pickup:'Synthetic pickup',returns:'Synthetic returns',discount:0},products:[{id:'11111111-1111-4111-8111-111111111111',catalog_key:'sqn-cell-repair',name:'Synthetic face oil',price:2000,available:20,visible:true,eta:'1–3 days',min_days:1,max_days:3,business:false,preorder:false}]});return}
+  if(action==='config'){json({live:true,checkoutReady:true,paymentsConfigured:true,voucherTest:true,url:'https://fixture.supabase.co',key:'fixture-public-key',vapid:''});return}
+  if(action==='catalog'){json({settings:{checkout_open:true,pickup_enabled:true,delivery_enabled:true,rate:500,pickup:'Synthetic pickup',returns:'Synthetic returns',discount:0},products:[{id:'11111111-1111-4111-8111-111111111111',catalog_key:'sqn-cell-repair',name:'Synthetic face oil',price:2000,available:20,visible:true,eta:'1–3 days',min_days:1,max_days:3,business:false,preorder:false}]});return}
   if(action==='customer-orders'){json(member?{orders:member===a?[normal()]:[]}:{error:'Sign in with Peekaa'},member?200:401);return}
   if(action==='checkout'){
    if(!member){json({error:'Sign in with Peekaa before checkout.'},401);return}
@@ -70,8 +70,8 @@ async function contextFor(browser,origin,width,member){
  await context.route('**/*',route=>{
   const url=route.request().url();
   if(url.startsWith(origin))return route.continue();
-  if(url.startsWith('https://www.peekaa.asia/index.html')&&fixture.cancelPopup)return route.fulfill({contentType:'text/html',body:'<h1>Synthetic cancelled sign-in</h1>'});
-  if(url.startsWith('https://www.peekaa.asia/index.html'))return route.fulfill({contentType:'text/html',body:`<h1>Synthetic Peekaa sign-in</h1><script>
+  if(url.startsWith('https://www.peekaa.asia/login/saqinahouse')&&fixture.cancelPopup)return route.fulfill({contentType:'text/html',body:'<h1>Synthetic cancelled sign-in</h1>'});
+  if(url.startsWith('https://www.peekaa.asia/login/saqinahouse'))return route.fulfill({contentType:'text/html',body:`<h1>Synthetic Peekaa sign-in</h1><script>
    const origin=${JSON.stringify(origin)},state=new URL(location).searchParams.get('saqina_handoff');
    addEventListener('message',e=>{if(e.origin===origin&&e.data?.type==='saqina-shop-connect')e.source.postMessage({type:'peekaa-shop-return',state:e.data.state,token:'fixture.signature'},origin)});
    opener.postMessage({type:'peekaa-shop-ready',state},origin);
@@ -90,16 +90,16 @@ async function run(browser,origin,width){
  await page.goto(origin+'/#bag');await page.locator('#peekaa-checkout-gate').waitFor();
  assert.equal(await page.getByRole('button',{name:'Continue to payment',exact:true}).count(),0);
  assert.match(await page.locator('#checkout-estimates').innerText(),/Estimated delivery/);
- await page.locator('#checkout [name=method]').selectOption('Pickup');
+ await page.locator('#checkout [value="Pickup"]').check();
  assert.ok(!(await page.locator('#checkout-estimates').isVisible()));
  fixture.cancelPopup=true;const cancelledReady=page.waitForEvent('popup');await page.locator('#peekaa-checkout-gate button[data-act=peekaa-shop-login]').click();const cancelled=await cancelledReady;await cancelled.getByRole('heading',{name:'Synthetic cancelled sign-in'}).waitFor();await cancelled.close();fixture.cancelPopup=false;assert.equal(fixture.purchases,0);assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('saqina-bag-live'))['sqn-cell-repair']),2);
  // Real popup bridge, fulfilled locally at the provider's origin; bag and choice survive.
  const [popup]=await Promise.all([page.waitForEvent('popup'),page.locator('#peekaa-checkout-gate button[data-act=peekaa-shop-login]').click()]);
  await page.getByRole('button',{name:'Continue to payment',exact:true}).waitFor();
- assert.ok(popup.isClosed());assert.equal(await page.locator('#checkout [name=method]').inputValue(),'Pickup');
+ assert.ok(popup.isClosed());assert.equal(await page.locator('#checkout [name=method]:checked').inputValue(),'Pickup');
  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('saqina-bag-live'))['sqn-cell-repair']),2);
  fixture.expired=true;await page.getByRole('button',{name:'Continue to payment',exact:true}).click();await page.locator('#peekaa-checkout-gate').waitFor();assert.equal(fixture.purchases,0);
- await page.locator('#peekaa-checkout-gate button[data-act=peekaa-shop-login]').click();await page.getByRole('button',{name:'Continue to payment',exact:true}).waitFor();assert.equal(await page.locator('#checkout [name=method]').inputValue(),'Pickup');
+ await page.locator('#peekaa-checkout-gate button[data-act=peekaa-shop-login]').click();await page.getByRole('button',{name:'Continue to payment',exact:true}).waitFor();assert.equal(await page.locator('#checkout [name=method]:checked').inputValue(),'Pickup');
  await page.getByRole('button',{name:'Continue to payment',exact:true}).click();
  await page.locator('#customer-orders .delivery-progress').waitFor();assert.equal(fixture.purchases,1);
  assert.equal(await page.evaluate(()=>Object.keys(JSON.parse(localStorage.getItem('saqina-bag-live'))).length),0);

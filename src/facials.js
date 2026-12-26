@@ -1,3 +1,4 @@
+import {shopTab as sessionStorage} from './shop-storage.js';
 import {customerHelp} from './customer-help.js';
 import {scrollToSection} from './section-scroll.js';
 import {facialDeal,facialTerms} from './facial-offer.js';
@@ -32,7 +33,7 @@ export function requestSummary(){
  const names=ids.map(id=>sessions.get(id));
  const msg=encodeURIComponent('Hi Saqina House, I’d like to book '+names.join(', ')+'. What times are available?');
  return `<section class="facial-note facial-requests"><strong>Facial requests</strong>
- <p>Saved in this tab. ${ids.includes('derma')?'After your qualifying purchase, book your free facial on WhatsApp.':'Booking and payment are separate from skincare checkout.'}</p>
+ <p>Saving a facial does not reserve a time. Send your request on WhatsApp and wait for confirmation.</p><p>${ids.includes('derma')?'After your qualifying purchase, book your free facial on WhatsApp.':'Booking and payment are separate from skincare checkout.'}</p>
  ${ids.map((id,i)=>`<div>${names[i]} <button type="button" data-act="facial-remove" data-id="${id}" aria-label="Remove ${names[i]}">Remove</button></div>`).join('')}
  <a target="_blank" rel="noopener noreferrer" href="https://wa.me/6582187571?text=${msg}">Request appointment via WhatsApp ↗</a></section>`;
 }

@@ -2,7 +2,7 @@ const {chromium,webkit}=require('playwright-core');
 const assert=require('node:assert/strict');
 (async()=>{
  for(const width of [390,1366]){
-  const browser=await (width===390?webkit.launch():chromium.launch({channel:'chrome'}));
+  const browser=await (width===390?webkit.launch({executablePath:process.env.WEBKIT_PATH}):chromium.launch({channel:'chrome'}));
   try{
    const page=await browser.newPage({viewport:{width,height:850},hasTouch:width===390,isMobile:width===390});
    page.setDefaultTimeout(3500);
@@ -48,9 +48,13 @@ const assert=require('node:assert/strict');
    await page.locator('.product-detail').getByText('Save to bag').click();
    await mini.locator('.view-bag').click();
    await page.locator('#main').getByText('Remove',{exact:true}).last().waitFor();
-   assert.equal(await page.locator('#checkout').count(),0);
-   await page.locator('#main .card').filter({hasText:'Pre-orders closed'}).getByText('Remove').click();
    await page.locator('#checkout').waitFor();
+   assert.equal(await page.locator('#checkout [data-product-id]').count(),1);
+   assert.equal(await page.locator('.kept [data-product-id]').count(),1);
+   const total=await page.locator('#amount').textContent();
+   await page.locator('.kept').getByText('Remove').click();
+   assert.equal(await page.locator('.kept').count(),0);
+   assert.equal(await page.locator('#amount').textContent(),total);
    assert.deepEqual(errors,[]);
    console.log(width,'saved items and mixed bag passed');
   }finally{await browser.close()}

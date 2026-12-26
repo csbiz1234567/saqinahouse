@@ -5,7 +5,9 @@ import {readFile} from 'node:fs/promises';
 import {menuCatalog} from '../src/menu-catalog.js';
 const port=Number(process.env.SAQINA_PREVIEW_PORT || 4655);
 const mime={html:'text/html',js:'text/javascript',css:'text/css',jpg:'image/jpeg',png:'image/png',webp:'image/webp',ttf:'font/ttf',mp4:'video/mp4',json:'application/json'};
-const catalog={products:menuCatalog.filter(listedInStore).map(p=>({...p,catalog_key:p.id,visible:true,price:p.catalogPrice,available:process.env.SAQINA_DISPLAY_ONLY==='1'?0:20})),settings:{rate:500,discount:0,returns:'Local preview only'}};
+const catalog={products:menuCatalog.filter(listedInStore).map(p=>({...p,catalog_key:p.id,visible:true,price:p.catalogPrice,available:process.env.SAQINA_DISPLAY_ONLY==='1'?0:20})),settings:{checkout_open:true,delivery_enabled:true,pickup_enabled:true,pickup:'Preview counter',rate:500,discount:0,returns:'Local preview only'}};
+// Match the deployed catalogue before fulfilment settings have been provisioned.
+if(process.env.SAQINA_DISPLAY_ONLY==='1')catalog.settings={rate:0,discount:0,pickup:'',returns:''};
 http.createServer(async(req,res)=>{
  const host='127.0.0.1:'+port;
  if(req.headers.host!==host||req.method!=='GET')return res.writeHead(403).end();

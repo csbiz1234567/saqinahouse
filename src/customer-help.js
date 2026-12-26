@@ -6,7 +6,7 @@ export function customerHelp(name='', treatment=false){
 }
 
 export const enquiryIntro='Hi Saqina House, could you confirm availability, prices and delivery or pickup for these items?';
-export function bagHelp(lines,bag){
+export function bagHelp(lines,bag,saved=false){
  // Keep long lists in separate drafts. Never include member or payment details.
  const chunks=[];
  for(const p of lines){
@@ -15,6 +15,6 @@ export function bagHelp(lines,bag){
   chunks[chunks.length-1]+='\n'+line;
  }
  return `<aside class="customer-help"><strong>Delivery &amp; pickup</strong>
- <span>Online checkout is unavailable for this bag. Ask us to confirm availability and prices.</span>
+ <span>${saved?'Ask us about the items saved for later.':'Online checkout is unavailable for this bag. Ask us to confirm availability and prices.'}</span>
  ${chunks.map((text,i)=>`<a href="https://wa.me/6582187571?text=${encodeURIComponent(text)}" target="_blank" rel="noopener noreferrer"><span>Send my list on WhatsApp</span> ${chunks.length>1?'('+ (i+1)+'/'+chunks.length+')':''}</a>`).join('')}</aside>`;
 }

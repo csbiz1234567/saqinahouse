@@ -1,5 +1,5 @@
 import {vipEligible} from './member-pricing.js';
-import {parcelTrackingUrl} from './fulfilment.js';
+import {parcelTrackingUrl,fulfilmentLabel} from './fulfilment.js';
 import {deliveryEstimate} from './order-progress.js';
 
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -34,12 +34,14 @@ export function accountView(member,walletHtml,orders,failed){
 const complete=new Set(['Delivered','Collected','Picked up','Completed']);
 const stopped=new Set(['Partially returned','Cancelled','Returned','Refunded','Payment expired','Failed','Expired']);
 function orderStatus(o){
+ if(o.processing)return 'Payment processing';
+ if(o.refunded_cents>0&&o.refunded_cents===o.total)return 'Refunded';
  const states=[o.payment,o.fulfilment,o.stage];
  const status=states.find(s=>stopped.has(s)) || (o.payment && !['Paid','Partially refunded'].includes(o.payment)?o.payment:null) || o.fulfilment || o.stage || 'Awaiting confirmation';
- return ({Pending:'Awaiting payment',Expired:'Payment expired',Closed:'Partially returned'})[status] || status;
+ return ({Pending:'Awaiting payment',Expired:'Payment expired',Closed:'Partially returned'})[status] || fulfilmentLabel(o,status);
 }
 function progress(o,status){
- if(stopped.has(status)||['Split shipment','Delivery exception'].includes(status)||o.payment!=='Paid')return '';
+ if(stopped.has(status)||['Split shipment','Delivery exception','Partial pickup','Pickup issue'].includes(status)||o.payment!=='Paid')return '';
  const pickup=o.method==='Pickup';
  const steps=pickup?['Confirmed','Preparing','Ready','Collected']:['Confirmed','Preparing','Shipped','Delivered'];
  const step=complete.has(status)?3:/shipped|out for delivery|in transit|ready for (pickup|collection)/i.test(status)?2:/pack|prepar|ordered overseas|arrived|ready to ship/i.test(status)?1:0;
@@ -52,7 +54,7 @@ function history(o,parcels){
    const stage=e.stage||e.next, at=e.at||e.created||e.time;
    if(!stage)continue;
    const key=[prefix,stage,Date.parse(at)].join('|');
-   entries.set(key,{stage:prefix+stage,at});
+   entries.set(key,{stage:prefix+fulfilmentLabel(o,stage),at});
   }
  }
  add(o.history);add(o.timeline);
@@ -71,22 +73,49 @@ export function orderCard(o){
  const estimates=!pickup&&!delivered&&status!=='Delivery exception'&&!stopped.has(status)&&o.payment==='Paid'?items.map(i=>deliveryEstimate(i.delivery,i.due)).filter(Boolean):[];
  const same=estimates.length===items.length&&new Set(estimates).size===1;
  const estimate=same?estimates[0]:estimates.length?'Items may arrive separately':'';
- const arrived=delivered?[...(o.timeline||[]),...(o.history||[])].find(e=>e.stage===status):null;
+ const arrived=delivered?[...(o.timeline||[]),...(o.history||[])].find(e=>fulfilmentLabel(o,e.stage)===status):null;
  const when=arrived?date(arrived.at||arrived.created):'';
- const trackingRows=parcels.map((p,i)=>tracking(p,i,parcels.length>1)).join('');
+ const trackingRows=parcels.map((p,i)=>tracking({...p,status:fulfilmentLabel(o,p.status)},i,parcels.length>1)).join('');
  return `<article class="sh-order" data-order-id="${esc(o.id)}">
  <header><span>Order #${esc(o.id.slice(0,8).toUpperCase())}${o.created?' · '+date(o.created):''}</span><strong>${money(o.total)}</strong></header>
  <div class="delivery-progress"><h2>${icon(delivered?'tick':pickup?'bag':'truck')}${esc(status)}</h2>
  ${estimate||when?`<p>${esc(estimate||when)}</p>`:''}${progress(o,status)}</div>
  ${items.map(i=>`<div class="sh-item">${i.photo&&/^\/(?!\/)/.test(i.photo)?`<img src="${esc(i.photo)}" width="64" height="64" alt="">`:icon('box')}<div><strong>${esc(i.name)}</strong><small>${esc([i.size,i.variant,'Qty '+i.qty].filter(Boolean).join(' · '))}</small>${!same&&estimates.length?'<small>'+esc(deliveryEstimate(i.delivery,i.due))+'</small>':''}</div></div>`).join('')}
+ ${o.can_resume&&!o.processing&&o.payment==='Pending'?'<button type="button" data-act="resume-checkout" data-id="'+esc(o.id)+'">Resume payment</button>':''}
  ${trackingRows||(!pickup&&o.tracking_number?tracking({courier:o.carrier,tracking:o.tracking_number},0,false):'')}
  <details><summary>View details</summary><div class="sh-detail"><div>${esc(pickup?'Collection':'Delivery')}${o.destination?' · '+esc(o.destination):''}</div>
- ${o.payment?'<div>Payment · '+esc(o.payment)+'</div>':''}${history(o,parcels)}</div></details></article>`;
+ ${o.payment?'<div>Payment · '+esc(o.payment)+(o.refunded_cents?' · Refunded '+money(o.refunded_cents):'')+'</div>':''}${history(o,parcels)}</div></details></article>`;
 }
-export function ordersView(orders,failed,alerts){
+// A redirect says where the shopper came from. Only their verified order confirms payment.
+export function checkoutResult(order,outcome){
+ if(!order)return '';
+ const reference='#'+esc(order.id.slice(0,8).toUpperCase());
+ let title,body;
+ if(order.refunded_cents||!['Pending','Expired','Paid'].includes(order.payment)||order.fulfilment==='Cancelled'&&order.payment==='Paid')return '';
+ if(order.payment==='Paid'){
+  title='Payment received';
+  body=order.method==='Pickup'?'We’ll prepare your order. Check here before you collect it.':'Your order is confirmed. Track delivery here.';
+ }else if(order.payment==='Expired'){
+  title='Payment expired';
+  body='Your reservation ended. Check your bag for current availability.';
+ }else if(order.processing||outcome==='success'){
+  title='Checking payment';
+  body='Please don’t pay again. This page will update when your payment is confirmed.';
+ }else{
+  title='Payment not completed';
+  body=order.can_resume?'Resume the payment below to finish this order.':'Refresh to check the latest status before trying again.';
+ }
+ return '<section id="payment-result" role="status" class="'+(order.payment==='Paid'?'received':'waiting')+'"><b>'+title+'</b><span>'+reference+' · '+money(order.total)+'</span><p>'+body+'</p>'+(order.payment==='Expired'?'<a href="#bag">Return to bag</a>':'')+'</section>';
+}
+export function ordersView(orders,failed,alerts,returning){
+ const selected=orders.find(o=>o.id===returning?.id);
+ const checking=selected?.payment==='Pending'&&returning?.outcome==='success';
+ const list=selected?[{...selected,processing:selected.processing||checking,can_resume:selected.can_resume&&!checking},...orders.filter(o=>o!==selected)]:orders;
+
  return `<section class="sh-client"><a class="sh-back" href="#account">← My account</a>
  <div class="sh-top"><h1>My orders</h1><button class="sh-text" data-act="refresh-tracking" aria-label="Refresh tracking">${icon('refresh')} Refresh</button></div>
- <section id="customer-orders">${failed?'<div class="sh-empty"><h2>We couldn’t load your orders</h2><p>Refresh to try again.</p></div>':orders.length?orders.map(orderCard).join(''):`<div class="sh-empty">${icon('bag')}<h2>No orders yet</h2><p>Your purchases and delivery updates will appear here.</p><a class="btn" href="#beauty">Explore skincare</a></div>`}</section>
+ ${failed?'':checkoutResult(selected,returning?.outcome)}
+ <section id="customer-orders">${failed?'<div class="sh-empty"><h2>We couldn’t load your orders</h2><p>Refresh to try again.</p></div>':orders.length?list.map(orderCard).join(''):`<div class="sh-empty">${icon('bag')}<h2>No orders yet</h2><p>Your purchases and delivery updates will appear here.</p><a class="btn" href="#beauty">Explore skincare</a></div>`}</section>
  ${orders.length&&alerts?'<button data-act="alerts" class="sh-text">Get order notifications</button>':''}</section>`;
 }
 

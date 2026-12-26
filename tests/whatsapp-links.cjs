@@ -3,7 +3,7 @@ const {chromium,webkit}=require('playwright-core')
 ;(async()=>{const {menuCatalog}=await import('../src/menu-catalog.js')
  const {listedInStore}=await import('../src/storefront-visibility.js')
 await Promise.all([390,1366].map(async width=>{
- const b=await(width===390?webkit.launch():chromium.launch({channel:'chrome'}))
+ const b=await(width===390?webkit.launch({executablePath:process.env.WEBKIT_PATH}):chromium.launch({channel:'chrome'}))
  try{for(const lang of ['en','zh']){
  const p=await b.newPage({viewport:{width,height:844}})
  p.on('pageerror',e=>console.log('ERROR',e.message.slice(0,120)))

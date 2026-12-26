@@ -136,3 +136,17 @@ body.owner-view{background:#faf6f1;margin:0}
 #ow .trend{display:grid;grid-template-columns:78px minmax(30px,1fr) auto;align-items:center;gap:8px;font-size:12px;margin:10px 0}
 #ow .trend meter{width:100%;height:15px}
 #ow .trend meter::-webkit-meter-optimum-value{background:#985d4e}
+#ow .bar>a{color:var(--rose);font-weight:600;margin-right:auto;text-underline-offset:3px}
+#ow .bar>.link{padding:8px 4px}
+#ow [data-order-id]{overflow-wrap:anywhere}
+
+#ow .checkout-controls{min-width:0;padding:15px;border:1px solid var(--line);border-radius:8px;display:grid;gap:10px;margin:14px 0}
+#ow .checkout-controls legend{font-weight:600;padding:0 6px}
+#ow .checkout-controls .policy-switch{display:flex;align-items:center;gap:10px;min-height:30px;cursor:pointer;margin:0}
+#ow .policy-switch input[type=checkbox]{width:19px;height:19px;margin:0}
+#ow .checkout-controls small{display:block;line-height:1.5}
+#ow #settings textarea{min-height:104px;resize:vertical}
+#return-terms p,#checkout #destination p,#ow article p{white-space:pre-line;overflow-wrap:anywhere}
+#return-terms{margin:12px 0}
+#destination [data-address-status]{display:block;line-height:1.4}
+#destination .address-result{display:block;text-align:left;width:100%;margin:8px 0;white-space:normal}

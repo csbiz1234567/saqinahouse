@@ -30,6 +30,16 @@ test('Collection has its own progress steps',()=>{
  assert.match(html,/Collected/);
  assert.doesNotMatch(html,/Estimated delivery|Shipped/);
 });
+test('Pickup maps stored fulfilment states across the headline, history and parcels',()=>{
+ const states=['Ready to ship','Shipped','Delivered'];
+ for(const [n,label] of ['Packed','Ready for pickup','Collected'].entries()){
+  const history=states.slice(0,n+1).map(stage=>({stage,at:'2026-12-19T00:00:00Z'}));
+  const parcel={status:states[n],courier:'Pickup',timeline:history};
+  const html=orderCard({...order,method:'Pickup',fulfilment:states[n],history,parcels:[parcel,parcel]});
+  assert(html.includes(label+'</h2>'));
+  assert.doesNotMatch(html,/Ready to ship|Shipped|Delivered|Estimated delivery/);
+ }
+});
 test('Failed order reads never tell customers they have no orders',()=>{
  assert.doesNotMatch(ordersView([],true,false),/No orders yet/);
  assert.match(ordersView([],false,false),/No orders yet/);

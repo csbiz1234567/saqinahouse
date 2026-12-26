@@ -25,6 +25,20 @@ export const steps={
  'Out for delivery':['Delivery exception','Delivered','Returned'],
  'Delivery exception':['In transit','Out for delivery','Delivered','Returned'],Delivered:['Returned']
 }
+// Pickup uses the same stored transitions and stock movements as delivery.
+// Packing the order and making it available to collect are separate actions.
+const collectionLabels=new Map([
+ ['Ready to ship','Packed'],['Shipped','Ready for pickup'],['Delivered','Collected'],
+ ['Split shipment','Partial pickup'],['Delivery exception','Pickup issue']
+])
+export function fulfilmentLabel(order,stage){
+ return order.method==='Pickup' ? collectionLabels.get(stage)??stage : stage
+}
+export function buyerLabel(order){
+ if(order.buyer_email)return order.buyer_email
+ if(order.peekaa_member)return 'Peekaa member · '+String(order.peekaa_member).slice(0,8)
+ return order.buyer||'Guest'
+}
 export function due(date,p){
  if(p.max_days==null)return null
  const d=new Date(+new Date(date)+28800000)
