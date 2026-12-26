@@ -20,6 +20,14 @@ async function run(width,denied=false,zh=false){
    if(blocked)for(const key of ['localStorage','sessionStorage'])Object.defineProperty(window,key,{get(){throw new DOMException('Storage disabled','SecurityError')}});
    else localStorage.setItem('saqina-bag-live',JSON.stringify({'sqn-test-oil':1}));
   },denied);
+  // Regression for a shared sign-in returning to a still-cached older shop header.
+  const legacy=width===1366;
+  if(legacy)await ctx.route(origin+'/*',async r=>{
+    if(r.request().resourceType()!=='document')return r.fallback();
+    const response=await r.fetch(),html=await response.text();
+    assert(html.includes('class="shop-action"'));
+    return r.fulfill({response,body:html.replace('class="shop-action"','class="old-navigation"')});
+  });
   const p=await ctx.newPage();
   const capture=async name=>{
    await p.waitForTimeout(120);
@@ -31,7 +39,7 @@ async function run(width,denied=false,zh=false){
   await p.locator('.availability-note').waitFor();
   assert.equal(await p.locator('.sku').count(),62);
   assert.equal(await p.locator('#count').isHidden(),true);
-  await p.locator('.shop-action').click();
+  await p.locator(legacy?'.old-navigation':'.shop-action').click();
   await p.locator('.availability-note').scrollIntoViewIfNeeded();
   assert.match(await p.locator('.availability-note').innerText(),zh?/暂时无法在线下单/:/Online ordering is paused/);
   await capture('catalogue');

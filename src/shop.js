@@ -611,7 +611,9 @@ async function render({memberVerified=false}={}){const sequence=++renderSequence
  if(sequence!==renderSequence||location.hash!==requestedRoute)return;
  canOpenCheckout=data.canReadPeekaaSales===true;
  admin=data.admin;orders=data.orders;ownerTestOrders=data.testOrders||[];syncQueue=data.syncQueue||[];if(!sandbox||!draftLoaded){bag=readBag();if(sandbox){bag=await draft.load(bag);draftLoaded=true;}}
- $('.shop-action').textContent=inquiryOnly()?'Browse skincare':'Shop skincare';
+ // A shared login can return into a cached copy of the earlier navigation.
+ const shopAction=$('.shop-action');
+ if(shopAction)shopAction.textContent=inquiryOnly()?'Browse skincare':'Shop skincare';
  $('#mode').textContent=live?(inquiryOnly()?'All prices in SGD':'Overseas pre-orders · All prices in SGD'):(sandbox?'Local Peekaa wallet · Test payments':'Sample shop · Changes stay on this device · No payments');
  if(sandbox)currentMember=(await peekaa('session',{})).id;
  await membership;
