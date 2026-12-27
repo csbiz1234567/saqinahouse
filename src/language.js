@@ -28,7 +28,8 @@ export function chinese(s){
  if(s.includes(' · '))return s.split(' · ').map(chinese).join(' · ');
  const counted=s.match(/^(.+) (\d+)$/);
  if(counted&&Object.hasOwn(copy,counted[1]))return copy[counted[1]]+' '+counted[2];
- return s.replace(/^(\d+) of (\d+) products$/,'显示 $1 件，共 $2 件').replace(/^(\d+) selected$/,'已选 $1 件')
+ return s.replace(/^(\d+) of (\d+) counted$/,'已盘点 $1 / $2 件').replace(/^(\d+) changes?$/,'更改 $1 件').replace(/^(\d+) incoming$/,'在途 $1 件')
+ .replace(/^(\d+) of (\d+) products$/,'显示 $1 件，共 $2 件').replace(/^(\d+) selected$/,'已选 $1 件')
  .replace(/^(\d+) paid orders$/,'$1 笔已付款订单').replace(/^(\d+) matching$/,'$1 条结果')
  .replace(/^Edit filtered [(](\d+)[)]$/,'编辑筛选结果（$1）').replace(/^Bulk edit [(](\d+)[)]$/,'批量编辑（$1）')
  .replace(/^(\d+) needed$/,'需要 $1 件').replace(/^(\d+) on hand$/,'现有库存 $1').replace(/^(\d+) reserved$/,'已预留 $1').replace(/^(\d+) available$/,'可售 $1')

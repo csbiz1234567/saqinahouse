@@ -1,7 +1,7 @@
 // With tests/owner-preview.mjs running, set NODE_PATH for playwright-core if needed.
 const {chromium,webkit}=require('playwright-core');
 const assert=require('node:assert/strict');
-const origin='http://127.0.0.1:48792';
+const origin='http://127.0.0.1:'+Number(process.env.SAQINA_PREVIEW_PORT||48792);
 async function run(width){
  const phone=width<=820;
  const browser=phone?await webkit.launch(process.env.WEBKIT_PATH?{executablePath:process.env.WEBKIT_PATH}:{}):await chromium.launch({channel:'chrome'});
@@ -71,11 +71,12 @@ async function run(width){
   assert.equal(writes[0].mode,'Increase');
   assert.equal(await $('#inventory-search').inputValue(),'repair cell');
   await command('stock:'+id).click();
-  await field('mode').selectOption('Incoming');
+  await dialog.getByText('Manage incoming stock').click();
+  await dialog.getByRole('button',{name:'Add incoming stock'}).click();
   await field('qty').fill('3');
   await submit();
   await command('stock:'+id).click();
-  await field('mode').selectOption('Receive');
+  await dialog.getByRole('button',{name:/Receive stock/}).click();
   await field('qty').fill('4');
   assert(await save.isDisabled());
   await field('qty').fill('2');
@@ -88,6 +89,7 @@ async function run(width){
   await command('stock:'+id).waitFor();
   assert.equal((await stock()).physical,11);
   await $('#inventory-search').fill('cell repair');
+  await command('select').click();
   await rows.locator('[data-pick]').check();
   await command('bulk').click();
   await dialog.locator('label').filter({hasText:/Update Selling price/i}).locator('[type=checkbox]').check();

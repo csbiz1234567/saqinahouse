@@ -29,45 +29,77 @@ export function stockChange(product,{mode,qty,note=''}){
   payload:{kind:'Stock',id,rev:revision,mode:movement,qty:amount,note:note.trim()||operation[1]}}
 }
 
-export function stockDialog({product:p,E,modal,input,select,photo,firstMode}){
- const modes=stockModes.filter(([key])=>p.incoming>0||!['Receive','Reduce incoming'].includes(key))
+export function stockDialog({product:p,E,modal,input,photo,firstMode='Count'}){
+ const incoming=p.incoming>0
  const line=(label,value)=>'<div><span>'+label+'</span><b>'+value+'</b></div>'
- const summary=(after)=>'<div class="stock-summary">'+
+ const summary=after=>'<div class="stock-summary">'+
   [['On hand','physical'],['Reserved','reserved'],['Incoming','incoming'],['Available','available']]
    .map(([label,k])=>line(label,p[k]+(after&&after[k]!=null&&after[k]!==p[k]?' → '+after[k]:''))).join('')+'</div>'
+ const choice=(key,label)=>'<button type="button" data-movement="'+key+'" '+(key==='Decrease'&&!Math.min(p.physical,p.available)?'disabled':'')+'>'+label+'</button>'
+ const mode=key=>stockModes.find(([id])=>id===key)
+ const info=[p.size,p.variant,p.sku].filter(Boolean).join(' · ')
  modal('Update stock',
-  '<div class="identity stock-item">'+photo(p)+'<div><strong>'+E(p.name)+'</strong><small>'+E([p.size,p.variant,p.sku].filter(Boolean).join(' · '))+'</small></div></div>'+
-  select('What changed?','mode',modes,firstMode||'Count')+
-  '<label><span data-count-label></span><input type="number" inputmode="numeric" name="qty" step="1" required aria-describedby="count-hint"></label>'+
+  '<div class="identity stock-item">'+photo(p)+'<div><strong>'+E(p.name)+'</strong><small>'+E(info)+'</small></div></div>'+
+  '<input type="hidden" name="mode"><div class="stock-choices" role="group" aria-label="What changed?">'+
+  choice('Count','Count')+choice('Increase','Add')+choice('Decrease','Remove')+'</div>'+
+  (incoming?'<div class="receive-choice">'+choice('Receive','<span>Receive stock</span> · <span>'+p.incoming+' incoming</span>')+'</div>':'')+
+  '<label for="count-qty" data-count-label></label>'+
+  '<div class="count-stepper"><button type="button" data-step="-1" aria-label="One less">−</button>'+
+  '<input id="count-qty" type="number" inputmode="numeric" name="qty" step="1" required aria-describedby="count-hint">'+
+  '<button type="button" data-step="1" aria-label="One more">+</button></div>'+
   '<p id="count-hint"></p><div aria-live="polite" data-review></div>'+
-  (p.preorder?'<p>Available stock includes incoming pre-orders.</p>':'')+
-  input('Note (optional)','note','','text','maxlength="300"'),
+  (p.preorder&&incoming?'<p>Available stock includes incoming pre-orders.</p>':'')+
+  '<details class="more-stock"><summary>Manage incoming stock</summary><div class="stock-choices">'+
+   choice('Incoming','Add incoming stock')+(incoming?choice('Reduce incoming','Reduce incoming stock'):'')+'</div></details>'+
+  '<details class="more-stock"><summary>Add a note</summary>'+input('Note (optional)','note','','text','maxlength="300"')+'</details>',
   'Save stock',f=>stockChange(p,f).payload)
  const form=document.querySelector('#ow dialog form')
- const {qty,mode}=form.elements, save=form.querySelector('.primary')
+ const {qty,mode:movement}=form.elements, save=form.querySelector('.end .primary')
  const review=form.querySelector('[data-review]')
+ const stepDown=form.querySelector('[data-step="-1"]')
+ const stepUp=form.querySelector('[data-step="1"]')
  function preview(){
   save.disabled=true
   review.innerHTML=summary()
+  const base=qty.value===''?movement.value==='Count'?p.physical:0:+qty.value
+  stepDown.disabled=base<=Number(qty.min)
+  stepUp.disabled=base>=Number(qty.max)
   if(!qty.value&&!qty.validity.badInput)return
   try{
-   const result=stockChange(p,{mode:mode.value,qty:qty.value})
+   const result=stockChange(p,{mode:movement.value,qty:qty.value})
    review.innerHTML=summary(result)
    save.disabled=!!save.dataset.stale||!form.checkValidity()
   }catch(error){
-   review.insertAdjacentHTML('beforeend','<p class="stock-warning">'+E(error.message)+'</p>')
+   let extra=''
+   if(error.message.includes('reservations')){
+    const limit=movement.value==='Count'?Math.max(0,p.reserved-(p.preorder?p.incoming:0)):Math.min(p.available,movement.value==='Decrease'?p.physical:p.incoming)
+    extra=movement.value==='Count'?'<span>Minimum on hand</span> · '+limit:'<span>Maximum to remove</span> · '+limit
+   }
+   review.insertAdjacentHTML('beforeend','<p class="stock-warning"><span>'+E(error.message)+'</span> '+extra+'</p>')
   }
  }
- function reset(){
-  const [,,label,hint]=modes.find(([key])=>key===mode.value)
+ function reset(key){
+  const [,,label,hint]=mode(key)
+  movement.value=key
+  form.querySelectorAll('[data-movement]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.movement===key)))
   form.querySelector('[data-count-label]').textContent=label
-  form.querySelector('#count-hint').textContent=p.incoming&&['Count','Increase'].includes(mode.value)?'If an expected shipment arrived, choose “Receive incoming stock” instead.':hint
-  qty.value=''
-  qty.min=mode.value==='Count'?0:1
+  form.querySelector('#count-hint').innerHTML='<span>'+E(hint)+'</span>'+
+   (incoming&&['Count','Increase'].includes(key)?' <span>For a delivery already listed as incoming, tap Receive stock.</span>':'')
+  qty.min=key==='Count'?0:1
+  qty.max=key==='Count'?p.physical+99999:['Receive','Reduce incoming'].includes(key)?Math.min(p.incoming,99999):key==='Decrease'?Math.min(p.physical,99999):99999
+  qty.value=key==='Count'?'':key==='Receive'?qty.max:1
+  qty.placeholder=key==='Count'?String(p.physical):''
+  form.querySelector('details.more-stock').open=['Incoming','Reduce incoming'].includes(key)
   preview()
+  qty.focus({preventScroll:true})
+  qty.select()
  }
- mode.onchange=reset
+ for(const b of form.querySelectorAll('[data-movement]'))b.onclick=()=>reset(b.dataset.movement)
+ for(const b of [stepDown,stepUp])b.onclick=()=>{
+  const current=qty.value===''?movement.value==='Count'?p.physical:0:+qty.value
+  qty.value=current+Number(b.dataset.step)
+  qty.dispatchEvent(new Event('input',{bubbles:true}))
+ }
  qty.oninput=preview
- reset()
- qty.focus()
+ reset(firstMode)
 }

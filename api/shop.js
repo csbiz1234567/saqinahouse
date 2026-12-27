@@ -2,7 +2,7 @@ import {listedInStore} from '../src/storefront-visibility.js';
 import {customerAction} from '../server/member-commerce.js';
 import {customerProgress} from '../server/customer-progress.js';
 import {sandboxOwner,testOrders as readTestOrders} from '../server/sandbox-owner.js';
-import {manage} from '../server/workspace.js';
+import {manage,photoType} from '../server/workspace.js';
 import {deliveryWindow,productDelivery} from '../src/fulfilment.js';
 import {syncEvent} from '../server/peekaa-order-sync.js';
 import {productCategories} from '../src/product-categories.js';
@@ -84,8 +84,9 @@ export default async function handler(req,res){
  if(action==='sandbox-owner')return await sandboxOwner(req,res,sql,b);
  if(action==='image'){
  const [pic]=await sql`select image from saqina.photos where id=${req.query.id}`;
- if(!pic)fail('Missing photo',404);
- res.setHeader('Content-Type','image/webp');res.setHeader('X-Content-Type-Options','nosniff');return res.end(pic.image)
+ const type=pic&&photoType(pic.image);
+ if(!type)fail('Missing photo',404);
+ res.setHeader('Content-Type',type);res.setHeader('X-Content-Type-Options','nosniff');return res.end(pic.image)
  }
  if(action==='catalog'&&req.method==='GET'){
    const [settings]=await sql`select * from saqina.settings`;

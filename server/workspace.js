@@ -2,11 +2,17 @@ import {randomUUID} from 'node:crypto'
 import {steps,remaining,parcelTrackingUrl} from '../src/fulfilment.js'
 import {productCategories} from '../src/product-categories.js'
 function check(ok,msg='Invalid change. Refresh and try again.'){if(!ok)throw Object.assign(Error(msg),{status:409})}
+// The database stores the encoded bytes. Detect their type on both write and read.
+export function photoType(bytes){
+ if(bytes.length>=16&&bytes.toString('latin1',0,4)==='RIFF'&&bytes.toString('latin1',8,12)==='WEBP')return 'image/webp'
+ if(bytes.length>=16&&bytes[0]===255&&bytes[1]===216&&bytes[2]===255&&bytes.at(-2)===255&&bytes.at(-1)===217)return 'image/jpeg'
+ return null
+}
 export async function manage(sql,b,actor,carrierEvent=null){
  return sql.begin(async t=>{
  const log=(action,detail)=>t`insert into saqina.activity(actor,action,details) values(${actor},${action},${t.json(detail)})`
  const {kind,id}=b
- check(['Edit','Add','Stock','Order'].includes(kind))
+ check(['Edit','Add','Stock','Count','Order'].includes(kind))
  await t`select set_config('shop.actor',${actor},true),set_config('shop.reason',${kind},true)`
  if(kind==='Order'){
  await t`select set_config('shop.reason',${b.next+' '+id},true)`
@@ -58,6 +64,26 @@ export async function manage(sql,b,actor,carrierEvent=null){
  await log(next,{id,parcel:b.parcel||o.parcels.at(-1)?.id||null,evidence})
  return
  }
+ if(kind==='Count'){
+  // One transaction for the whole shelf. A sale or another device may have
+  // changed the balance since the owner counted it. Never apply a subset.
+  const rows=b.rows
+  check(Array.isArray(rows)&&rows.length>0&&rows.length<=250,'Count up to 250 products at once.')
+  const counts=rows.map(row=>{
+   check(typeof row?.id==='string'&&/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(row.id))
+   check(Number.isInteger(row.rev)&&row.rev>=0&&row.rev<=2147483647)
+   check(Number.isInteger(row.physical)&&row.physical>=0&&row.physical<=2147483647,'Enter a whole stock count.')
+   return {id:row.id.toLowerCase(),rev:row.rev,physical:row.physical}
+  })
+  check(new Set(counts.map(x=>x.id)).size===counts.length,'Count each product only once.')
+  const saved=await t`update saqina.products as product set physical=counts.physical
+   from jsonb_to_recordset(${t.json(counts)}::jsonb) as counts(id uuid,rev integer,physical integer)
+   where product.id=counts.id and product.revision=counts.rev
+    and abs(product.physical-counts.physical) between 1 and 99999
+   returning product.id`
+  check(saved.length===counts.length,'Stock changed. No counts were saved.')
+  return
+ }
  if(kind==='Stock'){
  const n=b.qty
  check(Number.isInteger(n)&&n>0&&n<=99999&&typeof b.note==='string'&&b.note.trim()&&b.note.length<=300)
@@ -73,15 +99,18 @@ export async function manage(sql,b,actor,carrierEvent=null){
  else if(['price','threshold','min_days','max_days'].includes(k))check(Number.isInteger(v)&&v>=(k==='price'?1:0)&&v<=100000000)
  else if(k==='category_key')check(productCategories.slice(1).some(([x])=>x===v))
  else if(k==='upload'){
+ check(typeof v==='string')
  const bytes=Buffer.from(v,'base64')
- check(bytes.length<=160000&&bytes.toString('ascii',0,4)==='RIFF'&&bytes.toString('ascii',8,12)==='WEBP')
+ check(bytes.length<=160000&&photoType(bytes),'Choose a smaller, valid image.')
  const [pic]=await t`insert into saqina.photos(image) values(${bytes}) returning id`
  delete patch.upload;patch.photo='/api/shop?action=image&id='+pic.id
  }else check(['name','size','description','variant'].includes(k)&&typeof v==='string'&&v.length<=3000&&(k!=='name'||v.trim()))
  }
  if(kind==='Add'){
- check(patch.name)
- await t`insert into saqina.products ${t({...patch,eta:'Estimate pending',catalog_key:'sh-'+randomUUID(),available:0})}`
+ check(patch.name?.trim(),'Enter a product name.')
+ const physical=b.openingStock??0
+ check(Number.isInteger(physical)&&physical>=0&&physical<=99999,'Check the opening stock.')
+ await t`insert into saqina.products ${t({...patch,physical,eta:'Estimate pending',catalog_key:'sh-'+randomUUID(),available:0})}`
  }else{
  check(b.rows.length&&Object.keys(patch).length)
  for(const row of b.rows.sort((a,b)=>a.id.localeCompare(b.id)))check((await t`update saqina.products set ${t(patch)} where id=${row.id} and revision=${row.rev} returning id`).length)

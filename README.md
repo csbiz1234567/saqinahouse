@@ -11,13 +11,23 @@ Use Stripe test keys first. Set STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET and SHO
 Set VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT for device alerts. Confirm receipt on actual installed customer and owner devices. Order history persists even when a push is missed. The current implementation attempts immediate delivery without a retry queue.
 
 ## Operating the shop
-Open **Inventory** to find a product by name or SKU. Use **Update stock → Set the total on hand** for a count. Include reserved units. The preview shows how many remain available. Use **Receive incoming stock** for a shipment you have already recorded as incoming. Only pre-orders include incoming stock in the available total. New products start hidden. Select individual products before choosing **Bulk edit**.
+Start in **Inventory**. Search by product name, size or SKU. Use **Filters** for categories, hidden products and incoming shipments.
+
+- For a shelf count, tap **Count stock**. Enter how many units are physically here, including reserved units. Leave a box empty to skip a product. Enter **0** for an empty shelf. Tap **Review**, then **Save counts**. Tap **Edit** beside any mistake to jump back to the right box. If nothing changed, tap **Done**.
+- For one product, tap **Update stock**. Choose **Count** to enter the total, **Add** for extra units or **Remove** for damaged or missing units. Check the new available quantity and tap **Save stock**.
+- If a delivery is already recorded as incoming, tap **Receive stock**. Enter only the number that arrived. The rest stays incoming. For a new shipment on the way, use **Update stock → Manage incoming stock**. Only pre-orders include incoming stock in the available total.
+- To create a listing, tap **Add product**, enter the name, category and opening quantity, then **Save hidden product**. Check the price, photo and delivery times in **Edit product**. Set **Store visibility** to **Visible** and save when ready.
+- To edit several products, tap **Select**, choose products and use **Bulk edit**. The count sheet uses the selected products, or the listed products in the current filter when nothing is selected. Use **Hidden** to count hidden products.
+
+If another device changes a count before you save, the whole count pauses. Check the marked products and review again. The other entries stay in the form. Finish saving before leaving the page.
 
 In **Orders & delivery**, start with overdue orders and **To prepare**. Verify payment and any refund before packing. Record the courier and tracking number at dispatch. Reduce the quantities for a partial shipment. For pickup, choose **Ready for pickup** and then **Mark as collected** after handover. Keep proof private. A cancellation or return changes stock. Handle the refund separately in Stripe.
 
 On phones, **More → Settings** opens delivery fees, pickup instructions, returns and promotions. A zero fee means free delivery. Use **Activity log** for stock history.
 
-For a private local rehearsal, run `npm run build` then `node tests/owner-preview.mjs`. Use the printed loopback URL with fictional data. With Playwright Core, WebKit and Chrome available, run `node tests/owner-operations.cjs` while the server is running. The preview uses an in-memory adapter for workspace actions and simulated authentication. It cannot verify production permissions, payments, notifications or image uploads.
+For a private local rehearsal, run `npm run build` then `node tests/owner-preview.mjs`. Use the printed loopback URL for a working shop with sample orders. Open `http://127.0.0.1:48792/?opening=1#owner` for a separate opening count with zero stock. Only use sample photos and data. Both previews store changes in memory and use simulated sign-in. Restarting clears their data.
+
+With Playwright Core, WebKit and Chrome available, run `node tests/owner-stocktake.cjs`, `node tests/owner-operations.cjs` and `node tests/in-place-updates.cjs` while the server is running. These browser checks use the workspace handler with a local adapter. Production permissions, payments and notifications need separate verification.
 
 Review the first real collection, payment lifecycle, authorization, fulfilment policies, cross-device tracking and device notifications before launch. Configure the custom domain, auth redirects, Stripe endpoint and SHOP_ORIGIN together when switching hosts.
 

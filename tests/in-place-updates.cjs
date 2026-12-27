@@ -47,10 +47,11 @@ async function ownerChecks(page,origin){
  await mountOwner(page,origin);
  const search=page.locator('#ow .tools input');
  await search.fill('Oil 00');
+ await page.locator('[data-do="select"]').click();
  await page.locator('[data-pick="p0"]').check();
  await page.evaluate(()=>{window.shell=document.querySelector('#ow');window.row=document.querySelector('[data-product-id="p0"]');window.search=document.querySelector('.tools input');window.aside=document.querySelector('aside')});
  await page.locator('[data-do="cell:p0:physical"]').click();
- await page.locator('dialog [name=physical]').fill('23');
+ await page.locator('dialog [name=qty]').fill('23');
  await page.locator('dialog .primary').click();
  await page.waitForFunction(()=>!document.querySelector('dialog').open);
  assert.equal(await search.inputValue(),'Oil 00');

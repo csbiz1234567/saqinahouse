@@ -330,3 +330,19 @@ Object.assign(copy,{
  'Delivery and pickup':'配送与自取','Enter 0 for free delivery.':'免运费请填 0。','Location, opening hours and collection instructions':'自取地点、营业时间与取货说明',
  'Storewide promotion':'全店促销','New products start hidden. Add stock before making them visible.':'新商品默认隐藏，请先添加库存再上架。'
 })
+Object.assign(copy,{
+ 'Name, size or SKU':'商品名、规格或货号','Filters':'筛选','Select':'选择','Done':'完成','Pre-order only':'仅供预购',
+ 'Count stock':'盘点库存','Count':'盘点','Add':'增加','Back':'返回','Receive stock':'到货入库','One less':'减一件','One more':'加一件',
+ 'Minimum on hand':'现货至少需要','Maximum to remove':'最多可扣减','Manage incoming stock':'管理在途库存','Add a note':'添加备注',
+ 'For a delivery already listed as incoming, tap Receive stock.':'若收到的是已登记的在途商品，请选择“到货入库”。',
+ 'Enter the total on hand, including reserved items. Leave a box blank to skip it.':'填写现有总数，包括预留商品。留空表示跳过。',
+ 'Use Receive stock for deliveries already listed as incoming.':'收到已登记的在途商品，请使用“到货入库”。',
+ 'Search this count':'搜索盘点清单','Clear':'清除','Review counts':'核对盘点','Save counts':'保存盘点','Counts saved':'盘点已保存',
+ 'Only these products will change. Reservations and incoming stock stay the same.':'只更新以下商品。预留和在途数量保持不变。',
+ 'No changes needed.':'无需更改。','Stock changed. Count again.':'库存有变，请重新盘点。','Previous entry':'上次填写',
+ 'Check counts':'检查数量','Check the highlighted counts.':'请检查标出的数量。','Could not refresh stock. Try again before saving.':'无法刷新库存，请重试后再保存。',
+ 'Opening stock':'起始库存','Photo and product details':'图片和商品详情','Choose a category':'请选择分类','Choose a category.':'请选择分类。',
+ 'Save as hidden first. You can list it later in Edit product.':'保存后商品会先隐藏。稍后可在“编辑商品”中上架。','Save hidden product':'保存并隐藏',
+ 'Set a selling price before listing this product.':'上架前请填写售价。','Enter both delivery times before listing this product.':'上架前请填写最短和最长配送时间。',
+ 'Set prices and delivery times before listing these products.':'上架前请填写售价与配送时间。','This selection includes a product excluded from the storefront.':'所选商品中有不可上架的商品。'
+})

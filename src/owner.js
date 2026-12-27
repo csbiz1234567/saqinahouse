@@ -1,4 +1,6 @@
-import {inventoryView,inventoryResults,matchesStock,findProducts,tabs} from './owner-inventory.js'
+import {productPhoto} from './owner-photo.js'
+import {countSheet} from './owner-count.js'
+import {inventoryView,inventoryResults,matchesStock,findProducts,tabs,hidden} from './owner-inventory.js'
 import {stockDialog} from './owner-stock.js'
 import {orderGroups,orderView,orderList,orderDialog} from './owner-orders.js'
 import {ownerNavigation} from './owner-navigation.js'
@@ -22,7 +24,7 @@ export function workspace(root,{peekaaSales,canReadPeekaaSales=false,checkoutRea
  workspaceState.set(root,current)
  const rows=products.map(p=>{
  const seed=menuCatalog.find(x=>x.id===p.catalog_key)
- return {...p,sku:p.catalog_key||p.id,size:p.size??seed?.size??'',cat:categoryOf({...seed,...p})}
+ return {...p,brand:p.brand||seed?.brand,sku:p.catalog_key||p.id,size:p.size||seed?.size||'',cat:categoryOf({...seed,...p})}
  }).sort((a,b)=>Number(b.cat==='oils')-Number(a.cat==='oils')||a.name.localeCompare(b.name))
  const chosen=new Set(rows.filter(p=>selected.has(p.id))),low=rows.filter(p=>matchesStock(p,'Review'))
  const tests=ownerTestOrders.map(t=>({...t,sandbox:true,payment:t.state==='paid'?'Paid':t.state,method:'Test delivery',buyer:'Stripe sandbox',destination:'No real shipment · '+t.physical+' on hand · '+t.reserved+' reserved · '+(t.physical-t.reserved)+' available · '+(t.peekaa_used_at?'Peekaa test voucher used':'No wallet receipt yet'),items:[{id:'sqn-test-oil',name:'Test face oil',price:2000,qty:t.qty,eta:'Test only'}],history:t.timeline}))
@@ -35,56 +37,35 @@ export function workspace(root,{peekaaSales,canReadPeekaaSales=false,checkoutRea
  const card=(label,value,note,key,icon)=>btn(`<span>${label}<i>${icon}</i></span><b>${value}</b><small>${note}</small>`,key,'metric')
  const $=s=>root.querySelector(s)
  const list=()=>findProducts(rows,{query,category,filter})
+ const countable=()=>list().filter(p=>chosen.size?chosen.has(p):filter==='Hidden'||!hidden(p))
  function quickEdit(p,key){
- const labels={name:'Product name',cat:'Category',price:'Selling price (SGD)',physical:'On hand',incoming:'Incoming',eta:'Delivery ETA',preorder:'Fulfilment type'}
- const stock=['physical','incoming'].includes(key)
- const mode=v=>v?'Pre-order':'Ready stock'
- const before=({cat:names[p.cat],price:moneyOf(p),preorder:mode(p.preorder)})[key]??p[key]
- let field
- if(key==='eta')field=input('Minimum days','min_days',p.min_days,'number','required min="0" max="365"')+input('Maximum days','max_days',p.max_days,'number','required min="0" max="365"')+select('Count by','business',[['false','Calendar days'],['true','Business days']],String(p.business))
- else if(key==='cat')field=select(labels[key],key,cats,p.cat)
- else if(key==='preorder')field=select(labels[key],key,[['true',mode(true)],['false',mode(false)]],String(p.preorder))
- else if(key==='name')field=input(labels[key],key,p.name,'text','required maxlength="300"')
- else field=input(labels[key],key,stock?p[key]:p.price==null?'':p.price/100,'number',stock?'required min="0" step="1"':'required min="0.01" step="0.01" max="1000000"')
- function change(f){
- const v=f[key],patch={}
- let after
- if(key==='eta'){
- if(!f.min_days||!f.max_days||+f.min_days>+f.max_days)throw Error('Enter a valid delivery range.')
- Object.assign(patch,{min_days:+f.min_days,max_days:+f.max_days,business:f.business==='true'})
- after=patch.min_days+'–'+patch.max_days+(patch.business?' business days':' calendar days')
- }else if(stock){
- const delta=+v-p[key]
- if(!v||!Number.isInteger(delta)||+v<0||Math.abs(delta)>99999)throw Error('Enter a valid whole quantity.')
- const available=p.available+(key==='physical'||p.preorder?delta:0)
- if(available<0)throw Error('This would leave too few units for existing reservations.')
- return {after:+v,available,payload:{kind:'Stock',id:p.id,rev:p.revision,qty:Math.abs(delta),note:'Inventory table · '+labels[key],mode:key==='physical'?(delta>0?'Increase':'Decrease'):(delta>0?'Incoming':'Reduce incoming')}}
- }else if(key==='price'){
- if(!v||+v<=0)throw Error('Enter a positive price.')
- patch.price=Math.round(+v*100);after=money(patch.price)
- }else if(key==='cat'){patch.category_key=v;after=names[v]}
- else if(key==='preorder'){patch.preorder=v==='true';after=mode(patch.preorder)}
- else {patch.name=v.trim();if(!patch.name)throw Error('Enter a name.');after=patch.name}
- return {after,payload:{kind:'Edit',rows:refs([p]),patch}}
- }
- modal(labels[key],'<strong>'+E(p.name)+'</strong><p>'+E(p.sku)+'</p>'+field+'<div class="note" aria-live="polite" data-review></div>','Save',f=>change(f).payload)
- const form=$('dialog form'),ok=form.querySelector('.primary'),review=form.querySelector('[data-review]')
- function preview(){
- ok.disabled=true
- try{
- const {after,available}=change(Object.fromEntries(new FormData(form)))
- review.textContent=labels[key]+' · '+before+' → '+after+(available==null?'':' · Available after change: '+available)
- ok.disabled=!!ok.dataset.stale||String(before)===String(after)||!form.checkValidity()
- }catch(err){review.textContent=err.message}
- }
- form.oninput=preview
- preview()
- const first=form.querySelector('input,select');first.focus();first.select?.()
+  if(['physical','incoming'].includes(key))return stockDialog({
+   product:p,E,modal,input,photo,firstMode:key==='physical'?'Count':p.incoming?'Receive':'Incoming'
+  })
+  const price=key==='price'
+  const label=price?'Selling price (SGD)':'Product name'
+  const field=price?input(label,key,p.price==null?'':p.price/100,'number','required min="0.01" step="0.01" max="1000000" inputmode="decimal"'):
+   input(label,key,p.name,'text','required maxlength="300"')
+  function value(f){return price?Math.round(Number(f.price)*100):f.name.trim()}
+  const form=modal(label,'<strong>'+E(p.name)+'</strong><p>'+E(p.sku)+'</p>'+field+
+   '<div class="note" aria-live="polite" data-review></div>','Save',f=>({kind:'Edit',rows:refs([p]),patch:{[key]:value(f)}}))
+  const ok=form.querySelector('.primary'),review=form.querySelector('[data-review]')
+  form.oninput=()=>{
+   const after=value(Object.fromEntries(new FormData(form)))
+   const valid=!!after&&form.checkValidity()
+   review.textContent=valid?(price?moneyOf(p)+' → '+money(after):p.name+' → '+after):price?'Enter a positive price.':'Enter a name.'
+   ok.disabled=!!ok.dataset.stale||after===p[key]||!valid
+  }
+  form.oninput()
+  form.elements.namedItem(key).focus()
+  form.elements.namedItem(key).select()
  }
  function table(){
   const items=list()
   for(const p of chosen)if(!items.includes(p)){chosen.delete(p);selected.delete(p.id)}
-  patchHTML($('#results'),inventoryResults({rows,items,chosen,filtered:query||category||filter!==tabs[0],E,moneyOf,photo,btn}))
+  patchHTML($('#results'),inventoryResults({rows,items,chosen,filter,selecting:current.selecting,filtered:query||category||filter!==tabs[0],E,moneyOf,photo,btn}))
+  const count=$('[data-do="count"]')
+  if(count)count.disabled=!countable().length
   const all=$('[data-all]')
   if(all)all.indeterminate=chosen.size>0&&chosen.size<items.length
  }
@@ -102,7 +83,7 @@ export function workspace(root,{peekaaSales,canReadPeekaaSales=false,checkoutRea
  Object.assign(current,{page,filter,category,query,queue,orderQuery})
  const nav=testOnly?'':ownerNavigation(pages,page,groups.Dispatch.length)
  patchHTML(root,'<div id="ow"><aside>'+nav+'</aside><section><div class="bar"></div>'+
-  '<div class="heading"><h1 tabindex="-1">'+page+'</h1>'+(page==='Inventory'?btn('Add product','edit','add-product'):'')+'</div>'+
+  '<div class="heading"><h1 tabindex="-1">'+page+'</h1>'+(page==='Inventory'?'<div class="inventory-actions">'+btn('Add product','edit','add-product')+btn('Count stock','count','primary')+'</div>':'')+'</div>'+
   '<div id="content"></div><div id="owner-feedback" role="status"></div></section><dialog aria-labelledby="owner-dialog-title"></dialog></div>',{preserve:['#content','dialog','#owner-feedback']})
  if(testOnly){
    patchHTML($('aside'),'<h2>Saqina House</h2><small>OWNER SANDBOX</small>'+[0,6,2].map(i=>btn(pages[i],'nav:'+i,page===pages[i]?'active':'')).join('')+'<a href="#beauty">View shop ↗</a>')
@@ -146,7 +127,7 @@ export function workspace(root,{peekaaSales,canReadPeekaaSales=false,checkoutRea
  d.oncancel=e=>{if(d.querySelector('form').inert)e.preventDefault()}
  d.onsubmit=async e=>{
   e.preventDefault();e.stopPropagation()
-  const f=e.target,button=f.querySelector('.end .primary')
+  const f=e.target,button=f.querySelector('.end button:last-child')
   if(f.inert||button.disabled||button.dataset.stale)return
   const values=Object.fromEntries(new FormData(f))
   f.inert=true
@@ -158,27 +139,38 @@ export function workspace(root,{peekaaSales,canReadPeekaaSales=false,checkoutRea
    const payload=await submit(values)
    if(!payload)return
    await api('workspace',payload)
+   if(payload.kind==='Add'||(payload.kind==='Edit'&&payload.rows.length===1&&filter==='Hidden'&&payload.patch.visible)){
+    // Find the newly added item even if the previous search excluded it.
+    Object.assign(current,{category:'',query:payload.patch.name||stockById.get(payload.rows[0].id).name,filter:payload.patch.visible?tabs[0]:'Hidden',selecting:false})
+    selected.clear()
+   }
    d.close()
    if(feedback?.isConnected){
-    feedback.textContent=({Order:'Order updated',Stock:'Stock saved',Add:'Product added',Edit:'Changes saved'})[payload.kind]||'Saved'
+    feedback.textContent=({Order:'Order updated',Stock:'Stock saved',Count:'Counts saved',Add:'Product added',Edit:'Changes saved'})[payload.kind]||'Saved'
     clearTimeout(current.timer)
     current.timer=setTimeout(()=>feedback.textContent='',3800)
    }
    await render()
+   if(payload.kind==='Add'&&$('#inventory-search'))$('#inventory-search').scrollIntoView({block:'center'})
   }catch(err){
-   if(err.status===409&&/Invalid change|Order changed/.test(err.message)){
+   if(err.status===409&&f.onStockConflict&&err.message.startsWith('Stock changed.')){
+    f.inert=false
+    try{await f.onStockConflict()}
+    catch{alert.textContent='Could not refresh stock. Try again before saving.'}
+   }else if(err.status===409&&/Invalid change|Order changed/.test(err.message)){
     alert.innerHTML='<span>This record changed. Refresh and check it before saving again.</span>'+btn('Refresh now','reload')
     button.dataset.stale='true'
    }else alert.textContent=err.message
   }finally{
    f.inert=false
-   button.disabled=!!button.dataset.stale
+   button.disabled=!!button.dataset.stale||button.hidden
    button.textContent=save
    if(alert.textContent)alert.focus()
   }
  }
  if(!d.open)d.showModal()
  else d.querySelector('h2').scrollIntoView({block:'nearest'})
+ return d.querySelector('form')
  }
  const input=(l,k,v='',type='text',extra='')=>`<label>${l}<input name="${k}" type="${type}" value="${E(String(v??''))}" ${extra}></label>`
  const select=(l,k,a,v)=>`<label>${l}<select name="${k}">${options(a,v)}</select></label>`
@@ -186,21 +178,49 @@ export function workspace(root,{peekaaSales,canReadPeekaaSales=false,checkoutRea
  function editor(p,bulk){
  const a=bulk?[...chosen]:p?[p]:[]
  if(bulk&&!a.length)return
- const x=p||{},groups=[
- ['Delivery estimate',input('Minimum days','min_days',x.min_days,'number','min="0" max="365" required')+input('Maximum days','max_days',x.max_days,'number','min="0" max="365" required')+select('Count by','business',[['false','Calendar days'],['true','Business days']],String(x.business??false)),['min_days','max_days','business']],
- ['Category',select('Category','category_key',cats,x.cat),['category_key']],
+ const x=p||{},creating=!p&&!bulk
+ const days='min="0" max="365" inputmode="numeric"'+(bulk||p?.visible||x.min_days!=null?' required':'')
+ const groups=[
+ ['Delivery estimate',input('Minimum days','min_days',x.min_days,'number',days)+input('Maximum days','max_days',x.max_days,'number',days)+select('Count by','business',[['false','Calendar days'],['true','Business days']],String(x.business??false)),['min_days','max_days','business']],
+ ['Category',select('Category','category_key',creating?[['','Choose a category'],...cats]:cats,x.cat),['category_key']],
  ['Selling price',input('Selling price (SGD)','price',x.price?x.price/100:'','number','min=".01" step=".01" '+(bulk?'required':'')),['price']],
  ['Fulfilment',select('Fulfilment type','preorder',[['true','Overseas pre-order'],['false','Ready stock']],String(x.preorder??false)),['preorder']],
  ['Visibility',select('Store visibility','visible',[['true','Visible'],['false','Hidden']],String(x.visible??false)),['visible']]]
  if(a.some(product=>productDelivery(product).fixed))groups.shift()
  const affected='<h4>Products affected</h4>'+a.map(r=>'<p>'+E(r.name)+' · '+E(r.sku)+'</p>').join('')
- const content=bulk?'<div class="note">'+a.length+' products selected. Only checked fields will change. Existing orders keep their promises.</div>':`<div class="note">${photo(x)}<label>Product photo<input type="file" accept="image/jpeg,image/png,image/webp"></label></div>${input('Product name','name',x.name,'text','required')}<div class="pair">${input('SKU','sku',x.sku||'Assigned on save','text','readonly')+input('Size','size',x.size)+input('Variant','variant',x.variant)+input('Low-stock alert at','threshold',x.threshold??5,'number','min="0" required')}</div><label>Product details<textarea name="description">${E(x.description||'')}</textarea></label><div class="note">${x.physical||0} on hand · ${x.reserved||0} reserved · ${x.available||0} available<br>Adjust stock separately to preserve history.</div>`
+ const uploadField='<div class="note">'+photo(x)+'<label>Product photo<input type="file" accept="image/jpeg,image/png,image/webp"></label></div>'
+ const fields=Object.fromEntries(groups.map(([label,html])=>[label,html]))
+ const isExcluded=p&&!listedInStore(p)
+ const basics=input('Product name','name',x.name,'text','required maxlength="300"')+
+  '<div class="pair">'+fields['Selling price']+input('Size','size',x.size,'text','placeholder="30 ml"')+'</div>'+
+  fields.Category+(p?'':input('Opening stock','openingStock',0,'number','min="0" max="99999" inputmode="numeric" required'))
+ const delivery=fields['Delivery estimate']?'<fieldset class="pair"><legend>Delivery estimate</legend>'+fields['Delivery estimate']+'</fieldset>':
+  '<p><span>Delivery ETA</span> · <span>'+E(productDelivery(x).eta)+'</span></p>'
+ const extras='<details class="more-stock"><summary>Photo and product details</summary>'+uploadField+
+  input('Variant','variant',x.variant)+
+  '<label>Product details<textarea name="description" maxlength="3000">'+E(x.description||'')+'</textarea></label>'+
+  (p?input('SKU','sku',x.sku,'text','readonly'):'')+'</details>'
+ const single=basics+extras+(creating?'':'<div class="pair">'+fields.Fulfilment+input('Low-stock alert at','threshold',x.threshold??5,'number','min="0" required')+'</div>'+delivery+
+  (isExcluded?'<p>This product is excluded from the storefront.</p>':fields.Visibility))
+ const bulkFields='<div class="note">'+a.length+' products selected. Only checked fields will change. Existing orders keep their promises.</div>'+
+  groups.map(([label,html],i)=>'<label><input type="checkbox" data-enable="'+i+'"> Update '+label+'</label><fieldset class="pair" disabled>'+html+'</fieldset>').join('')+affected
  let upload
- modal(bulk?'Bulk edit products':p?'Edit product':'Add product',(!p&&!bulk?'<p>New products start hidden. Add stock before making them visible.</p>':'')+content+groups.map(([l,h],i)=>(bulk?`<label><input type="checkbox" data-enable="${i}"> Update ${l}</label>`:'')+`<fieldset class="pair" ${bulk?'disabled':''}>${h}</fieldset>`).join('')+(bulk?affected:''),bulk?'Review changes':'Save product',async f=>{
+ modal(bulk?'Bulk edit products':p?'Edit product':'Add product',(creating?'<p>Save as hidden first. You can list it later in Edit product.</p>':'')+
+  (bulk?bulkFields:single),bulk?'Review changes':creating?'Save hidden product':'Save product',async f=>{
  const patch={}
  for(const [,,keys] of groups)for(const k of keys)if(f[k]!=null&&f[k]!=='')patch[k]=k==='category_key'?f[k]:k==='price'?Math.round(f[k]*100):['business','visible','preorder'].includes(k)?f[k]==='true':Number(f[k])
+ if(!bulk&&p&&fields['Delivery estimate']&&(f.visible==='true'||f.min_days!==''||f.max_days!=='')&&
+    (f.min_days===''||f.max_days===''))throw Error('Enter both delivery times before listing this product.')
  if(patch.min_days>patch.max_days)throw Error('Maximum must be at least the minimum.')
+ if(!bulk&&p&&f.visible==='true'&&p.price==null&&f.price==='')throw Error('Set a selling price before listing this product.')
+ if(bulk&&patch.visible&&a.some(r=>!listedInStore(r)))throw Error('This selection includes a product excluded from the storefront.')
+ if(bulk&&patch.visible&&a.some(r=>!(patch.price||r.price)||(!productDelivery(r).fixed&&r.min_days==null&&patch.min_days==null)))throw Error('Set prices and delivery times before listing these products.')
  const payload={kind:p||bulk?'Edit':'Add',patch,rows:refs(a)}
+ if(creating){
+  if(!patch.category_key)throw Error('Choose a category.')
+  payload.openingStock=+f.openingStock
+  Object.assign(patch,{visible:false,preorder:false})
+ }
  if(bulk){
  if(!Object.keys(patch).length)throw Error('Choose at least one field.')
  const labels={category_key:'Category',price:'Selling price',business:'Count by',min_days:'Minimum days',max_days:'Maximum days',preorder:'Fulfilment type',visible:'Store visibility'}
@@ -208,34 +228,61 @@ export function workspace(root,{peekaaSales,canReadPeekaaSales=false,checkoutRea
  modal('Review changes',Object.entries(patch).map(([k,v])=>'<p><span>'+labels[k]+'</span> → <b>'+E(String(display(k,v)))+'</b></p>').join('')+affected,'Confirm changes',()=>payload)
  return
  }
- Object.assign(patch,{name:f.name,size:f.size,variant:f.variant,description:f.description,threshold:+f.threshold})
+ if(!f.name.trim())throw Error('Enter a name.')
+ Object.assign(patch,{name:f.name.trim(),size:f.size,variant:f.variant,description:f.description,...(creating?{}:{threshold:+f.threshold})})
  if(upload)patch.upload=await upload
  if(p&&p.cat===patch.category_key)delete patch.category_key; if(p)for(const k of Object.keys(patch))if(p[k]===patch[k])delete patch[k]
  if(!Object.keys(patch).length)throw Error('No changes to save.')
  return payload
  },!bulk)
+ if(creating)$('dialog [name=category_key]').required=true
+ if(p&&fields['Delivery estimate']&&$('dialog [name=visible]')){
+  const visibility=$('dialog [name=visible]')
+  const requireDates=()=>{
+   for(const key of ['min_days','max_days'])visibility.form.elements[key].required=visibility.value==='true'||p.min_days!=null
+  }
+  visibility.onchange=requireDates
+  requireDates()
+ }
  const file=$('dialog input[type=file]')
  if(file)file.onchange=()=>{
- if(!file.files.length){upload=null;return}
- upload=(async()=>{
- const img=await createImageBitmap(file.files[0]),canvas=document.createElement('canvas'),s=Math.min(1,1000/Math.max(img.width,img.height))
- canvas.width=img.width*s;canvas.height=img.height*s;canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height)
- const url=canvas.toDataURL('image/webp',.8)
- if(!$('dialog img'))$('dialog .note').prepend(document.createElement('img'))
- $('dialog img').src=url
- if(url.length>210000)throw Error('Please choose a smaller photo.')
- return url.split(',')[1]
- })()
- upload.catch(()=>{$('dialog [role=alert]').textContent='Choose a smaller, valid image.'})
+  const note=file.closest('.note')
+  const alert=file.form.querySelector('[role=alert]')
+  const preview=note.querySelector('img')
+  if(x.photo)preview.src=x.photo
+  else preview?.remove()
+  if(!file.files.length){upload=null;return}
+  const pending=upload=productPhoto(file.files[0]).then(url=>{
+   if(pending===upload&&file.isConnected){
+    if(!note.querySelector('img'))note.prepend(document.createElement('img'))
+    note.querySelector('img').src=url
+   }
+   return url.split(',')[1]
+  })
+  pending.catch(e=>{
+   if(pending!==upload||!file.isConnected)return
+   alert.textContent=e.message
+   file.value=''
+   upload=null
+   file.focus()
+  })
  }
+ }
+ function revealResults(){
+   const top=$('.inventory-tools').getBoundingClientRect().top
+   const anchor=Number.parseFloat(getComputedStyle($('.inventory-tools')).top)||0
+   if(top<=anchor+1)window.scrollTo({top:Math.max(0,$('#content').getBoundingClientRect().top+window.scrollY-anchor),behavior:'instant'})
  }
  root.oninput=e=>{
   if(e.target.id==='order-search'){orderQuery=current.orderQuery=e.target.value;patchHTML($('#order-list'),orderList(orderOptions()))}
-  if(e.target.id==='inventory-search'){query=current.query=e.target.value;chosen.clear();selected.clear();table()}
+  if(e.target.id==='inventory-search'){
+   revealResults()
+   query=current.query=e.target.value;chosen.clear();selected.clear();table()
+  }
  }
  root.onchange=e=>{
  const t=e.target
- if(t.matches('.tools select')){category=current.category=t.value;chosen.clear();selected.clear();table()}
+ if(t.matches('#stock-extra select')){revealResults();category=current.category=t.value;chosen.clear();selected.clear();table()}
  if(t.hasAttribute('data-enable'))t.parentElement.nextElementSibling.disabled=!t.checked
  if(t.hasAttribute('data-all')||t.dataset.pick){
  for(const p of list())if(!t.dataset.pick||p.id===t.dataset.pick)t.checked?chosen.add(p):chosen.delete(p)
@@ -247,6 +294,18 @@ export function workspace(root,{peekaaSales,canReadPeekaaSales=false,checkoutRea
  const b=e.target.closest('[data-do]');if(!b)return
  e.stopPropagation()
  const [cmd,id,next,parcel]=b.dataset.do.split(':'),p=rows.find(x=>x.id===id)
+ if(cmd==='count'&&countable().length)return countSheet({products:countable(),modal,api,E,photo})
+ if(cmd==='filters'){
+  const panel=$('#stock-extra')
+  panel.hidden=!panel.hidden
+  b.setAttribute('aria-expanded',String(!panel.hidden))
+  return
+ }
+ if(cmd==='select'){
+  current.selecting=!current.selecting
+  selected.clear();chosen.clear();table()
+  return
+ }
  if(cmd==='cell')return quickEdit(p,next)
  if(cmd==='close')return $('dialog').close()
  if(cmd==='reload'){
@@ -257,13 +316,14 @@ export function workspace(root,{peekaaSales,canReadPeekaaSales=false,checkoutRea
  if(cmd==='test-stock'&&testOnly&&testStock)return modal('Add test stock',
   input('Units','qty',1,'number','required min="1" max="99"'),'Add units',
   f=>({kind:'Add test stock',qty:+f.qty,physical:testStock.physical}))
- if(cmd==='stock'&&p)return stockDialog({product:p,E,modal,input,select,photo,firstMode:next})
+ if(cmd==='stock'&&p)return stockDialog({product:p,E,modal,input,photo,firstMode:next})
  if(cmd==='order')return orderDialog({o:groups[queue].find(x=>x.id===id),next,parcel,modal,input,E,money,stockById})
  if(cmd==='more'){
   const nav=$('aside')
   b.setAttribute('aria-expanded',String(nav.classList.toggle('expanded')))
   return
  }
+ current.selecting=false
  chosen.clear();selected.clear()
  if(cmd!=='tab'){query='';category=''}
  if(cmd!=='queue')orderQuery=''
@@ -273,6 +333,7 @@ export function workspace(root,{peekaaSales,canReadPeekaaSales=false,checkoutRea
  if(cmd==='nav')page=pages[id]
  if(cmd==='queue'){page=pages[2];queue=id}
  if(cmd==='cat'){page='Inventory';category=id}
+ if(cmd==='tab'||cmd==='clear')revealResults()
  if(cmd==='tab')filter=tabs[id]
  if(cmd==='low'){page='Inventory';filter='Review'}
  draw()
