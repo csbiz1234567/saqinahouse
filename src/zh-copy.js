@@ -11,6 +11,7 @@ export const copy = {
   'Shopping and appointments':'购物与预约','We couldn’t load the shop':'暂时无法加载商店','Your bag is saved. Please try again.':'购物袋已保存，请重试。',
   "Order summary":"订单摘要",
   "Review bag":"查看购物袋",
+  "View bag":"查看购物袋",
   "Go to checkout":"去结账",
   "How would you like your order?":"请选择收货方式",
   "Delivery details":"收货信息",

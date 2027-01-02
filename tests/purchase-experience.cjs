@@ -62,8 +62,14 @@ async function run(width,zh=false){
   await capture('home');
   await p.locator('.service-strip a.shop-action').click();
   await p.locator('.sku [data-id="'+held+'"][data-act=add]').last().click();
-  await p.locator('#mini-bag [data-close]').click();
+  if(mobile)assert(await p.locator('#mini-bag').isHidden());
+  else await p.locator('#mini-bag [data-close]').click();
   await p.locator('.sku [data-id="'+item+'"][data-act=add]').last().click();
+  if(mobile){
+   await p.locator('#bag-shortcut b').filter({hasText:'2'}).waitFor();
+   assert.equal(await p.locator('#bag-feedback').innerText(),'S$32.00');
+   await p.locator('#bag-toggle').click();
+  }
   await capture('popup');
   assert.equal(await p.locator('#mini-bag .held-price').count(),1);
   assert.equal(await p.locator('#mini-bag .line-end strong').count(),1);
@@ -129,7 +135,7 @@ async function run(width,zh=false){
   slowCheckout=true;mode='pickup';
   await p.goto(origin+'/?demo=shopper#beauty');
   await p.locator('.sku [data-id="'+item+'"][data-act=add]').last().click();
-  await p.locator('#mini-bag .view-bag').click();
+  await p.locator(mobile?'#bag-shortcut a':'#mini-bag .view-bag').click();
   await pay.evaluate(el=>{el.click();el.click()});
   await p.locator('#payment-result.waiting').waitFor();
   assert.equal(attempts,4);

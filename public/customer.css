@@ -284,3 +284,86 @@ body:not(.sh-member):not(.owner-view) .service-strip{justify-content:center;flex
 .shopping .kept .customer-help a span{color:inherit;text-decoration:none}
 .shopping #kept-items:focus-visible{outline:3px solid #875640;outline-offset:3px}
 @media (max-width:480px){.collection .availability-note{font-size:14px;padding:13px 14px;text-align:left}.collection .availability-note strong{font-size:16px}}
+
+/* Keep quick add in its own row on touch screens, clear of the photo and heart. */
+.sku .product-stepper button:disabled{opacity:.45;cursor:default}
+#bag-shortcut{display:none}
+@media(max-width:940px),(pointer:coarse){
+ .collection .intro{gap:8px 12px;margin-bottom:12px}
+ .collection .intro p{margin:0}
+ .collection .intro p:nth-child(2){flex-basis:auto}
+ .collection .availability-note{margin-bottom:12px;padding:10px 14px;line-height:1.35}
+ .collection-filters{margin:10px 0 16px;padding-bottom:2px}
+ .collection-filters a{min-height:44px}
+ body.shelf-visible:has(#bag-shortcut[hidden]) .owner-chat{display:none}
+ .header-main .utility nav :is(a,button),.sh-checkout .header-main .utility nav :is(a,button),
+ .sku .save-product,.shopping .bag-quantity button,.shopping button[data-act=remove]{
+   min-height:44px;min-width:44px
+ }
+ .header-main #count{right:-2px}
+ .sku>button[data-act="add"]:not(.packshot),.sku .product-stepper{
+   position:static;grid-row:7;width:100%;margin:2px 0 0;border-radius:9px;
+   min-height:44px;background:var(--rose-ink);box-shadow:none;touch-action:manipulation
+ }
+ .sku:has(.product-stepper:not([hidden]))>button[data-act=add]:not(.packshot){display:none}
+ .sku .product-stepper{justify-content:space-between;background:#f7e6db;color:var(--rose-ink);box-shadow:inset 0 0 0 1px #c9a391;font-weight:650}
+ .sku .product-stepper button{min-width:44px;min-height:44px;color:inherit;font-size:22px;touch-action:manipulation}
+ .sku .product-stepper button:active,.sku>button[data-act=add]:not(.packshot):active{background:#774232;color:white}
+ .sku :focus-visible,#bag-shortcut a:focus-visible{outline:3px solid #086c8d;outline-offset:2px}
+
+ /* One shortcut alongside the existing chat button, only while browsing with items. */
+ main :is(.shelf,.product-detail,.facials) :is(button,a){scroll-margin-bottom:calc(68px + env(safe-area-inset-bottom))}
+ body:has(main :is(.shelf,.product-detail,.facials,.collection,.campaign)):not(:has(#mini-bag:not([hidden]),dialog[open],.browse-menu[open])) #bag-shortcut:not([hidden]){
+   display:flex;align-items:center;justify-content:space-between;gap:8px;
+   position:sticky;bottom:0;z-index:7;background:#fffaf6;border-top:1px solid #e5cdc0;
+   padding:6px calc(68px + env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))
+ }
+ body:has(#bag-shortcut:not([hidden])) .owner-chat{
+   width:44px;height:44px;right:calc(12px + env(safe-area-inset-right));bottom:calc(6px + env(safe-area-inset-bottom));box-shadow:none
+ }
+ #bag-feedback{font-weight:600;color:var(--rose-ink);font-size:15px;line-height:1.14;overflow-wrap:anywhere}
+ #bag-shortcut a{
+   display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;
+   background:#774232;border-radius:10px;color:white;padding:5px clamp(10px,4vw,24px);
+   font-size:16px;line-height:1.15;font-weight:650;text-decoration:none;white-space:nowrap
+ }
+ #bag-shortcut b{border-radius:20px;background:#fff5eb;color:#612e22;min-width:22px;padding:2px 5px;font-size:14px;text-align:center}
+ #bag-shortcut a>span:last-child{font-size:19px}
+ #status:not(:empty){z-index:10;pointer-events:none;bottom:calc(60px + env(safe-area-inset-bottom))}
+ .shopping .kept>p+.customer-help{margin:0 0 12px;padding-top:0}
+ .shopping .kept .customer-help a span{white-space:normal}
+
+ /* The header bag has one scrolling area. Close and review stay in reach. */
+ .header-main #mini-bag:not([hidden]){
+   display:flex;flex-direction:column;overflow:hidden;
+   max-height:min(60dvh,480px,calc(100dvh - 154px));box-shadow:0 6px 24px #46241f33
+ }
+ #mini-bag .bag-content{overflow:auto;overscroll-behavior:contain}
+ #mini-bag .bag-lines{overflow:visible;max-height:none}
+ #mini-bag .bag-heading,#mini-bag .bag-summary{flex:none;position:static}
+ #mini-bag .bag-heading{padding:2px 6px 2px 16px}
+ #mini-bag .bag-heading button{min-height:44px;font-size:25px}
+ #mini-bag .bag-summary{padding:10px 12px;gap:6px}
+ #mini-bag .view-bag{min-height:44px;padding:9px 12px}
+ #mini-bag .bag-extras summary,#mini-bag .facial-requests button{min-height:44px}
+ #mini-bag .bag-line{
+   grid-template-columns:48px minmax(0,1fr);gap:6px 12px;align-items:center;padding:10px 14px;border-bottom:1px solid #f1e5de
+ }
+ #mini-bag .bag-line img{height:62px}
+ #mini-bag .bag-line>div:nth-child(2){line-height:1.25;gap:2px}
+ #mini-bag .bag-line .line-end{grid-column:1/-1;flex-direction:row;align-items:center;gap:8px;flex-wrap:wrap}
+ #mini-bag .line-end .held-price{font-size:13px;text-align:left;max-width:none}
+ #mini-bag .bag-quantity{margin-left:auto}
+ #mini-bag .bag-quantity button,#mini-bag .bag-line .remove{min-width:44px;min-height:44px;touch-action:manipulation}
+ .shopping .change-qty,.shopping .item-title{flex-wrap:wrap}
+}
+@media(max-width:360px){
+ #bag-shortcut a{padding-inline:10px;gap:6px}
+ #bag-shortcut a>span:last-child{display:none}
+}
+@media(max-height:520px), (pointer:coarse) and (orientation:landscape){
+ .header-main #mini-bag:not([hidden]){
+   position:fixed;top:max(8px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));
+   max-height:calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom))
+ }
+}

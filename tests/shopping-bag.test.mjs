@@ -18,6 +18,12 @@ test('Incomplete products, oversold lines and paused checkout do not enter a pur
  for(const qty of [0,1.5,-1,'4',100])assert.deepEqual(splitBag([oil],{oil:qty},false),{ready:[],saved:[]});
  assert.match(quantityControls(oil,3),/Increase quantity of Oil" disabled/);
 });
+test('A paused store accepts enquiry quantities above stock, without changing purchase limits',()=>{
+ const paused=bagPage({...options,ready:[],saved:[{...oil,qty:3}],bag:{oil:3},paused:true});
+ assert.doesNotMatch(paused,/Increase quantity of Oil" disabled|<form/);
+ assert.match(quantityControls(oil,99,true),/Increase quantity of Oil" disabled/);
+ assert.match(quantityControls(oil,3,false),/Increase quantity of Oil" disabled/);
+});
 test('Sign-in appears once, address waits for sign-in, totals and discount exclude saved lines',()=>{
  const html=bagPage(options);
  assert.equal(html.match(/Sign in/g).length,1);

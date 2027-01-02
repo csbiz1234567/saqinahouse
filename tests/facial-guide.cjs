@@ -56,6 +56,11 @@ const matches=[
    }
    await find('[data-concern="dry"]').click();
    await find('[data-routine="dry"] [data-id="youxi-4-19"]').click();
+   if(width<800){
+    await find('#bag-shortcut').waitFor();
+    assert(await find('#mini-bag').isHidden());
+    await find('#bag-toggle').click();
+   }
    await find('#mini-bag .bag-line').waitFor();
    assert(await chat.isHidden());
    await find('[data-close]').click();

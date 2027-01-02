@@ -46,9 +46,14 @@ async function run(width,denied=false,zh=false){
   const add=p.locator('.sku button[data-act=add][data-id="sqn-cell-repair"]').last();
   assert.match(await add.innerText(),zh?/存入购物袋/:/Save to bag/);
   await add.focus();await p.keyboard.press('Enter');
+  if(mobile){
+   await p.locator('.product-stepper [data-act=add]:focus').waitFor();
+   assert(await p.locator('#mini-bag').isHidden());
+   await p.locator('#bag-toggle').focus();await p.keyboard.press('Enter');
+  }
   await p.locator('#mini-bag [data-close]:focus').waitFor();
   await p.keyboard.press('Escape');
-  assert(await add.evaluate(el=>el===document.activeElement));
+  assert(await (mobile?p.locator('#bag-toggle'):add).evaluate(el=>el===document.activeElement));
   await p.locator('#bag-toggle').click();
   await p.locator('#mini-bag .view-bag').click();
   const list=p.locator('.kept .customer-help a').first();

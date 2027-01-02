@@ -1,5 +1,5 @@
 import {shopTab as sessionStorage,shopLocal as localStorage} from './shop-storage.js';
-import {bagPage,splitBag,rememberMethod,decideMethod,updateDelivery,quantityControls as liveControls,deliveryError} from './shopping-bag.js';
+import {bagPage,splitBag,rememberMethod,decideMethod,updateDelivery,quantityControls as liveControls,enquiryItem,quantityLimit,deliveryError} from './shopping-bag.js';
 import {acceptsOrders,fulfilmentMethods} from './checkout-policy.js';
 import {formatSingaporeAddress} from './singapore-address.js';
 import {bindPostalAutofill} from './postal-autofill.js';
@@ -96,10 +96,16 @@ const button=(label,action,id='')=>'<button type="button" data-act="'+action+'" 
 const btn=(text,href)=>'<a class="btn" href="#'+href+'">'+text+'</a>';
 const items=()=>state.products.filter(p=>bag[p.id]>0);
 let currentMember=null,memberName='',checkoutIdentity;
-const productStepper=p=>`<span class="product-stepper" data-product-stepper="${esc(p.id)}" ${bag[p.id]?'':'hidden'}><button type="button" data-act="add" data-id="${esc(p.id)}" aria-label="Increase quantity of ${esc(p.name)}">+</button><output aria-label="Quantity in bag">${bag[p.id]||0}</output><button type="button" data-act="minus" data-id="${esc(p.id)}" aria-label="Decrease quantity of ${esc(p.name)}">−</button></span>`;
+function productStepper(p){
+ const limit=quantityLimit(p,offlineCheckout),qty=bag[p.id]||0;
+ return `<span class="product-stepper" data-product-stepper="${esc(p.id)}" data-limit="${limit}" ${qty?'':'hidden'}>
+  <button type="button" data-act="minus" data-id="${esc(p.id)}" aria-label="Decrease quantity of ${esc(p.name)}">−</button>
+  <output aria-label="Quantity in bag">${qty}</output>
+  <button type="button" data-act="add" data-id="${esc(p.id)}" aria-label="Increase quantity of ${esc(p.name)}" ${qty>=limit?'disabled':''}>+</button></span>`;
+}
 // Saving an item never reserves stock. The checkout also checks live quantities.
 let offlineCheckout=live&&cfg.checkoutReady===false;
-const savedOnly=p=>offlineCheckout||p.catalogOnly||!(p.price>0)||!(p.available>0);
+const savedOnly=p=>enquiryItem(p,offlineCheckout);
 const portions=()=>splitBag(items(),bag,offlineCheckout);
 const payable=()=>live?portions().ready:items().map(p=>({...p,qty:bag[p.id]}));
 const inquiryOnly=()=>live&&(offlineCheckout||!state.products.some(p=>p.id!==testItem.id&&!savedOnly(p)));
@@ -159,9 +165,44 @@ function productList(route){
 }
 // Keep the same hero above filtered results so category links have a stable destination.
 const collectionRoute=hash=>hash==='#beauty'||hash==='#collection'||hash.startsWith('#category/');
-let pendingNavigation=null;
+let pendingNavigation=null, browsePosition=null;
+// Once products are in view, keep the floating chat button off the right-hand
+// cards. With a non-empty bag it has a dedicated place beside the shortcut.
+const shelfObserver=new IntersectionObserver(entries=>{
+ for(const entry of entries){
+  if(entry.target.isConnected)document.body.classList.toggle('shelf-visible',entry.isIntersecting);
+ }
+});
 function revealDestination(){
  const hash=location.hash;
+ shelfObserver.disconnect();
+ const shelf=main.querySelector('.shelf');
+ if(shelf)shelfObserver.observe(shelf);
+ else document.body.classList.remove('shelf-visible');
+ const active=main.querySelector('.collection-filters [aria-current]');
+ if(active)requestAnimationFrame(()=>{
+  const filters=active.parentElement;
+  if(!active.isConnected||filters.scrollWidth<=filters.clientWidth)return;
+  const item=active.getBoundingClientRect(),area=filters.getBoundingClientRect();
+  if(item.left<area.left||item.right>area.right)
+   filters.scrollLeft+=item.left-area.left-(area.width-item.width)/2;
+ });
+ if(browsePosition&&hash!=='#bag'){
+  const {route,id,top}=browsePosition;
+  browsePosition=null;
+  if(route===hash){
+   const card=main.querySelector('.sku .packshot[data-id="'+CSS.escape(id)+'"]')?.closest('.sku');
+   if(card){
+    pendingNavigation=null;
+    // Measure after the language observer has updated the translated rows.
+    requestAnimationFrame(()=>{
+     if(card.isConnected&&location.hash===route)
+      window.scrollBy({top:card.getBoundingClientRect().top-top,behavior:'instant'});
+    });
+    return;
+   }
+  }
+ }
  if(pendingNavigation!==hash)return;
  pendingNavigation=null;
  if(hash==='#bag'||hash==='#orders')window.scrollTo({top:0,behavior:'instant'});
@@ -193,15 +234,27 @@ function shop(){
  ${filters}${key==='all'?teaCard:''}${(state.products.length?(list.length?products(list):'<p>No products in this category yet.</p>'):'<p>The first collection is on its way.</p>')}</section>`+banner+customerHelp();
 }
 function quantityControls(p){
- if(live)return liveControls(p,bag[p.id]);
+ if(live)return liveControls(p,bag[p.id],offlineCheckout);
  const control=(label,action,description)=>'<button type="button" data-act="'+action+'" data-id="'+esc(p.id)+'" aria-label="'+description+' '+esc(p.name)+'">'+label+'</button>';
  return '<span class="bag-quantity">'+control('−','minus','Decrease quantity of')+' '+bag[p.id]+' '+control('+','add','Increase quantity of')+'</span>';
 }
+// Build this with the bundle so a returning shopper with cached HTML gets it too.
+const smallScreen=matchMedia('(max-width: 940px), (pointer: coarse)');
+const shortcut=document.createElement('div');
+shortcut.id='bag-shortcut';
+shortcut.hidden=true;
+shortcut.setAttribute('aria-live','polite');
+shortcut.setAttribute('aria-atomic','true');
+shortcut.innerHTML='<span id="bag-feedback"></span>'+
+ '<a href="#bag"><span>View bag</span><b></b><span aria-hidden="true">→</span></a>';
+document.body.append(shortcut);
 function paintMiniBag(){
  document.querySelectorAll('[data-product-stepper]').forEach(control=>{
    const quantity=bag[control.dataset.productStepper]||0;
    control.hidden=!quantity;
-   control.querySelector('output').textContent=quantity;
+   control.querySelector('[data-act=add]').disabled=quantity>=Number(control.dataset.limit);
+   const output=control.querySelector('output');
+   if(output.textContent!==String(quantity))output.textContent=quantity;
  });
  const lines=items(), count=requests().length+lines.reduce((sum,p)=>sum+bag[p.id],0);
  const {ready,saved}=portions();
@@ -210,12 +263,37 @@ function paintMiniBag(){
  const extras=live?'<details class="bag-extras" data-key="bag-extras"><summary>'+(reward?'Offers and help':'Delivery &amp; pickup')+'</summary>'+reward+customerHelp()+'</details>':'';
  $('#count').textContent=count;$('#count').hidden=!count;
  $('#bag-toggle').setAttribute('aria-label','Shopping bag, '+count+(count===1?' item':' items'));
- patchHTML($('#mini-bag'),'<div class="bag-heading"><strong>Bag</strong><button type="button" data-close aria-label="Close bag">×</button></div>'+
- requestSummary()+(lines.length?'<div class="bag-lines">'+lines.map(p=>`<article class="bag-line" data-product-id="${esc(p.id)}">${p.photo?'<img src="'+esc(p.photo)+'" alt="">':'<span></span>'}
+ shortcut.hidden=!live||!count;
+ shortcut.querySelector('b').textContent=count;
+ const label=buyable?money(merchandiseTotal(ready,currentOffer())):lines.length?'Saved for later':'Facial requests';
+ $('#bag-feedback').textContent=label;
+ patchHTML($('#mini-bag'),'<div class="bag-heading"><strong><span>Bag</span>'+(count?' ('+count+')':'')+'</strong><button type="button" data-close aria-label="Close bag">×</button></div>'+
+ '<div class="bag-content">'+requestSummary()+(lines.length?'<div class="bag-lines">'+lines.map(p=>`<article class="bag-line" data-product-id="${esc(p.id)}">${p.photo?'<img src="'+esc(p.photo)+'" alt="">':'<span></span>'}
  <div><strong>${esc(p.brand||'Saqina House')}</strong><span>${esc(p.name)}</span>${pendingItem(p)?'<small style="display:block;color:#834c40">'+esc(availability(p))+'</small>':''}${!p.catalogOnly && displayPrice(p)!=null?'<small>'+bagPrice(p)+' each</small>':''}</div>
  <div class="line-end">${live&&pendingItem(p)?'<span class="held-price">Saved for later</span>':'<strong>'+(p.catalogOnly?listedPrice(p):money(unitPrice(p.price,currentOffer())*bag[p.id]))+'</strong>'}${quantityControls(p)}
  <button class="remove" data-act="remove" data-id="${esc(p.id)}" aria-label="Remove ${esc(p.name)}"><i aria-hidden="true"></i></button></div></article>`).join('')+'</div>'+
- (live?(saved.length&&buyable?'<small class="partial-bag">Unavailable items will stay in your bag.</small>':''):offerMeter(lines,bag,currentOffer(),money)+customerHelp())+'<div class="bag-summary">'+(live&&!buyable?'<a class="view-bag" href="#bag">Review bag</a>':'<strong>Subtotal'+(currentOffer().vip?' · VIP 20% off':state.settings.discount?' after discount':'')+'</strong><strong>'+(lines.some(p=>p.catalogOnly)&&!buyable?'Pending availability':money(total('Pickup')))+'</strong><a class="view-bag" href="#bag">'+(buyable?'Go to checkout':'View Bag')+'</a>')+'</div>'+extras:count?'<a class="view-bag" href="#bag">View Bag</a>':'<p class="empty">Your bag is empty.</p>'));
+ (live?(saved.length&&buyable?'<small class="partial-bag">Unavailable items will stay in your bag.</small>':''):offerMeter(lines,bag,currentOffer(),money)+customerHelp())+extras:'')+
+ (count?'':'<p class="empty">Your bag is empty.</p>')+'</div>'+
+ (count?'<div class="bag-summary">'+(!lines.length||live&&!buyable?'<a class="view-bag" href="#bag">Review bag</a>':'<strong>Subtotal'+(currentOffer().vip?' · VIP 20% off':state.settings.discount?' after discount':'')+'</strong><strong>'+(lines.some(p=>p.catalogOnly)&&!buyable?'Pending availability':money(total('Pickup')))+'</strong><a class="view-bag" href="#bag">'+(buyable?'Go to checkout':'View Bag')+'</a>')+'</div>':''));
+}
+function updateWhileBrowsing(event,trigger){
+ if(!live||!smallScreen.matches)return openBag(true,event.detail===0?trigger:null);
+ const card=trigger.closest('.sku');
+ paintMiniBag();
+ // Only move the page if the new shortcut would cover the control just tapped.
+ if(trigger.matches('.packshot'))return;
+ const action=card?card.querySelector('.product-stepper:not([hidden])'):trigger;
+ if(action&&shortcut.offsetHeight){
+  const overlap=action.getBoundingClientRect().bottom+6-shortcut.getBoundingClientRect().top;
+  if(overlap>0)window.scrollBy({top:overlap,behavior:'instant'});
+ }
+ if(card&&event.detail===0&&(trigger.disabled||!trigger.getClientRects().length)){
+  // Keep focus in the same action row when the first or last unit changes.
+  const next=card.querySelector('.product-stepper:not([hidden]) [data-act=add]:enabled')||
+    card.querySelector('.product-stepper:not([hidden]) [data-act=minus]')||
+    card.querySelector(':scope > button[data-act=add]:not(.packshot)');
+  next.focus({preventScroll:true});
+ }
 }
 let bagOpener;
 function openBag(open,trigger){
@@ -379,7 +457,7 @@ function cart(){
   const identity=customerSignedIn()?peekaaMember:null;
   if(checkoutIdentity!==identity?.id)$('#delivery-fields')?.remove();
   checkoutIdentity=identity?.id;
-  return bagPage({...portions(),bag,settings:state.settings,member:identity,offer:currentOffer(),paused:offlineCheckout,
+  return bagPage({...portions(),bag,settings:state.settings,member:identity,offer:currentOffer(),paused:offlineCheckout,continueTo:browsePosition?.route,
     requests:requestSummary(),help:customerHelp(),wallet:identity?walletSummary(identity.wallet):'',login:checkoutGate()});
  }
 
@@ -762,6 +840,14 @@ document.addEventListener('click',event=>{
  if(link && !event.defaultPrevented && event.button===0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey &&
     (isFacial(link.hash)||collectionRoute(link.hash)||['#shop','#bag','#wishlist','#orders','#promotions'].includes(link.hash)||link.hash.startsWith('#product/'))){
   pendingNavigation=link.hash;
+  if(link.hash==='#bag'&&location.hash!=='#bag'&&live){
+   // Keep just the visible product and its screen position for this trip to the bag.
+   const card=[...main.querySelectorAll('.sku')].find(el=>{
+    const rect=el.getBoundingClientRect();
+    return rect.bottom>0&&rect.top<innerHeight;
+   });
+   browsePosition=card?{route:location.hash||'#shop',id:card.querySelector('.packshot').dataset.id,top:card.getBoundingClientRect().top}:null;
+  }
   if(link.hash===location.hash){
    event.preventDefault();
    $('.browse-menu').open=false;
@@ -786,11 +872,13 @@ document.addEventListener('click',async e=>{
  if(act==='see-saved')e.preventDefault();
  if(checkoutBusy&&['add','minus','remove','use-stock','resume-checkout'].includes(act))return;
 if(act==='facial-add'||act==='facial-remove'){
+  const viewing=act==='facial-add'&&requests().includes(id);
   setRequest(id,act==='facial-add');
   updateFinder();
-  paintMiniBag();
   if(location.hash==='#bag')refreshBag();
-  if(act==='facial-add')openBag(true,e.detail===0?t:null);
+  else if(viewing)openBag(true,e.detail===0?t:null);
+  else if(act==='facial-add')updateWhileBrowsing(e,t);
+  else paintMiniBag();
   return;
  }
  if(act==='remove-voucher'){
@@ -820,11 +908,11 @@ if(act==='facial-add'||act==='facial-remove'){
  if(act==='reload-bag'){await render();return}
  if(act==='refresh-tracking'){await render();return}if(act==='retry-wallet'){await render();return}if(act==='retry-sync'){await api('retry-sync',{key:id});await render();return}if(act==='test-bag'&&demoPurchases){bag[testItem.id]=2;persist();await render();return;}if(act==='peekaa-shop-login'){openPeekaa();return}if(act==='peekaa-shop-logout'){await signOutMember();paintAccount();sessionStorage.removeItem(voucherKey);sessionStorage.removeItem('saqina-receipt');shopperOrders=[];sandboxOrders=[];if(trackingRoute(location.hash))patchHTML(main,customerOrders());await render();return}if(act==='handoff'){showMemberDialog(t);return}if(act==='save'){const ids=new Set(savedIds());if(ids.has(id))ids.delete(id);else ids.add(id);localStorage.setItem(savedKey,JSON.stringify([...ids]));if(location.hash==='#wishlist')await render();else{t.setAttribute('aria-pressed',String(ids.has(id)));t.textContent=ids.has(id)?'♥':'♡'}return}if(act==='member-logout')await peekaa('logout',{});if(act==='remove'){delete bag[id];await saveDraft();persist();paintMiniBag();if(location.hash==='#bag')refreshBag();return}if(act==='add'||act==='minus'){
  const p=state.products.find(p=>p.id===id);if(!p)return;
- const count=bag[id]||0,limit=Math.min(99,savedOnly(p)?99:p.available);
- if(act==='add'&&count>=limit){message('You’ve reached the available quantity.');openBag(true,e.detail===0?t:null);return}
+ const count=bag[id]||0,limit=quantityLimit(p,offlineCheckout);
+ if(act==='add'&&count>=limit){message('You’ve reached the available quantity.');return}
  bag[id]=Math.max(0,count+(act==='add'?1:-1));if(!bag[id])delete bag[id];
  await saveDraft();persist();
- if(location.hash!=='#bag'){openBag(true,e.detail===0?t:null);return}
+ if(location.hash!=='#bag'){updateWhileBrowsing(e,t);return}
  refreshBag();return
 }
 if(act==='advance'){const o=orders.find(o=>o.id===id),f=stages(o),stage=f[f.indexOf(o.stage)+1];if(live)await api('advance',{id,stage});else{o.stage=stage;o.history.push({stage,created:new Date()});persist()}message('Order updated')}

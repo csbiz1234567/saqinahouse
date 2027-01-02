@@ -27,11 +27,14 @@ export function splitBag(items,bag,paused){
  }
  return {ready,saved};
 }
-export function quantityControls(p,count){
+// An enquiry records what the shopper wants. Only purchasable items are capped by stock.
+export const enquiryItem=(p,paused)=>paused||p.catalogOnly||!(p.price>0)||!(p.available>0);
+export const quantityLimit=(p,paused)=>enquiryItem(p,paused)?99:Math.min(99,p.available);
+export function quantityControls(p,count,paused=false){
  const control=(label,act,description,disabled=false)=>'<button type="button" data-act="'+act+'" data-id="'+esc(p.id)+'" aria-label="'+description+' '+esc(p.name)+'"'+(disabled?' disabled':'')+'>'+label+'</button>';
- return '<span class="bag-quantity">'+control('−','minus','Decrease quantity of')+'<output>'+count+'</output>'+control('+','add','Increase quantity of',count>=Math.min(99,p.available||99))+'</span>';
+ return '<span class="bag-quantity">'+control('−','minus','Decrease quantity of')+'<output>'+count+'</output>'+control('+','add','Increase quantity of',count>=quantityLimit(p,paused))+'</span>';
 }
-function productLine(p,problem,canReduce=false){
+function productLine(p,problem,canReduce=false,paused=false){
  const id=esc(p.id),name=esc(p.name);
  const details=esc([p.size,p.variant].filter(Boolean).join(' · '));
  const picture=p.photo?'<img src="'+esc(p.photo.endsWith('cell-repair-editorial.webp')?'/cell-repair-card.webp':p.photo)+'" alt="">':'';
@@ -42,16 +45,18 @@ function productLine(p,problem,canReduce=false){
  (details?'<small>'+details+'</small>':'')+
  (problem?'<strong class="issue">'+esc(problem)+'</strong>':'')+
  (canReduce?'<button type="button" class="use-stock" data-act="use-stock" data-id="'+id+'">Use available quantity</button>':'')+
- '<div class="change-qty">'+quantityControls(p,p.qty)+'<button type="button" data-act="remove" data-id="'+id+'" aria-label="Remove '+name+'">Remove</button></div></div></article>';
+ '<div class="change-qty">'+quantityControls(p,p.qty,paused)+'<button type="button" data-act="remove" data-id="'+id+'" aria-label="Remove '+name+'">Remove</button></div></div></article>';
 }
 function savedLines(saved,bag,paused){
  if(!saved.length)return '';
+ const help=bagHelp(saved,bag,true,paused);
  return '<section class="purchase-panel kept" data-key="held" id="kept-items" tabindex="-1"><h2>Saved for later</h2><p>'+(paused?'Online ordering is paused. Send your list to check availability.':'These items are excluded from payment.')+'</p>'+
+ (paused?help:'')+
  saved.map(p=>{
   const canReduce=!paused&&!p.catalogOnly&&p.price>0&&p.available>0&&p.available<p.qty;
-  return productLine(p,paused?'Ask about availability':canReduce?'Only '+p.available+' available':'Currently unavailable',canReduce);
+  return productLine(p,paused?'Ask about availability':canReduce?'Only '+p.available+' available':'Currently unavailable',canReduce,paused);
  }).join('')+
- bagHelp(saved,bag,true)+'</section>';
+ (paused?'':help)+'</section>';
 }
 function methodOptions(s,method){
  return '<fieldset class="shipping-choices"><legend>How would you like your order?</legend><div>'+
@@ -77,9 +82,9 @@ function estimateList(ready){
  const same=new Set(estimates).size===1;
  return '<ul id="checkout-estimates">'+(same?'<li>'+esc(estimates[0])+'</li>':estimates.map((e,i)=>'<li>'+esc(ready[i].name)+' · '+esc(e)+'</li>').join(''))+'</ul>';
 }
-export function bagPage({ready,saved,bag,settings,member,offer,paused,requests,help,wallet,login}){
+export function bagPage({ready,saved,bag,settings,member,offer,paused,requests,help,wallet,login,continueTo='#beauty'}){
  const kept=savedLines(saved,bag,paused);
- const heading='<div class="purchase-title"><h1>Your bag</h1><a href="#beauty">Continue shopping</a></div>';
+ const heading='<div class="purchase-title"><h1>Your bag</h1><a href="'+esc(continueTo)+'">Continue shopping</a></div>';
  const shell=html=>'<section class="sh-client shopping">'+heading+html+'</section>';
  if(!ready.length)return shell(kept+requests+(kept||requests?'':'<div class="sh-empty"><h2>Your bag is empty.</h2><a class="btn" href="#beauty">Shop skincare</a></div>'));
  const method=decideMethod(settings),subtotal=merchandiseTotal(ready,offer);
